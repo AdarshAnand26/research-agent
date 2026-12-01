@@ -1,0 +1,421 @@
+{
+  "run_id": "run_20261201_123338_583cb9",
+  "generated_at": "2026-12-01T12:36:32.603838+00:00",
+  "goal": "Competitive brief for Eternal Limited (formerly Zomato)",
+  "llm_model_used": "gemini-3.1-flash-lite",
+  "llm_models_used": [
+    "gemini-3.1-flash-lite"
+  ],
+  "llm_fallbacks": [],
+  "data_freshness": {
+    "reference_date": "2026-12-01",
+    "newest_source_date": "2026",
+    "newest_source_url": "https://firmsworld.com/eternal-zomato/",
+    "age_days": 0,
+    "is_stale": false,
+    "warning": null
+  },
+  "assumptions": [
+    "The user refers to the Indian food delivery and quick-commerce company Zomato, which has recently undergone corporate restructuring or rebranding to 'Eternal Limited'.",
+    "The research will focus on the current market position, key competitors in food delivery and quick-commerce, and recent financial performance."
+  ],
+  "plan": {
+    "goal": "Competitive brief for Eternal Limited (formerly Zomato)",
+    "assumptions": [
+      "The user refers to the Indian food delivery and quick-commerce company Zomato, which has recently undergone corporate restructuring or rebranding to 'Eternal Limited'.",
+      "The research will focus on the current market position, key competitors in food delivery and quick-commerce, and recent financial performance."
+    ],
+    "steps": [
+      {
+        "id": 1,
+        "description": "Search for the current corporate structure and market positioning of Eternal Limited (formerly Zomato).",
+        "tool": "web_search",
+        "args": {
+          "query": "Eternal Limited formerly Zomato corporate structure market positioning",
+          "max_results": 5
+        },
+        "depends_on": [],
+        "success_criteria": "Identify the official website or recent news confirming the rebranding and current business scope.",
+        "reasoning": "To confirm the rebranding and identify the primary business segments and current market standing."
+      },
+      {
+        "id": 2,
+        "description": "Search for the latest financial results or investor relations filings for Eternal Limited.",
+        "tool": "web_search",
+        "args": {
+          "query": "Eternal Limited Zomato quarterly financial results investor relations report",
+          "max_results": 3
+        },
+        "depends_on": [],
+        "success_criteria": "Obtain a valid URL for the company's investor relations or financial report page.",
+        "reasoning": "To obtain a specific URL for financial data as required by the validation rules."
+      },
+      {
+        "id": 3,
+        "description": "Fetch the latest investor relations or financial report page for Eternal Limited.",
+        "tool": "fetch_page",
+        "args": {
+          "url": "{{step_2.urls[0]}}"
+        },
+        "depends_on": [
+          2
+        ],
+        "success_criteria": "Successfully retrieve text containing recent revenue and profit figures.",
+        "reasoning": "To obtain raw financial data for performance analysis from a targeted financial source."
+      },
+      {
+        "id": 4,
+        "description": "Extract key financial metrics from the fetched investor report.",
+        "tool": "extract_figures",
+        "args": {
+          "source_step": 3,
+          "targets": [
+            "current_quarter_revenue",
+            "previous_quarter_revenue"
+          ]
+        },
+        "depends_on": [
+          3
+        ],
+        "success_criteria": "Successfully extract numeric values for revenue metrics.",
+        "reasoning": "To isolate specific figures needed for performance calculations."
+      },
+      {
+        "id": 5,
+        "description": "Calculate the quarter-over-quarter revenue growth rate.",
+        "tool": "calculate",
+        "args": {
+          "expression": "(current_quarter_revenue - previous_quarter_revenue) / previous_quarter_revenue",
+          "source_step": 4
+        },
+        "depends_on": [
+          4
+        ],
+        "success_criteria": "Produce a valid growth percentage result.",
+        "reasoning": "To quantify the growth trajectory of the company using extracted figures."
+      },
+      {
+        "id": 6,
+        "description": "Search for primary competitors in the food delivery and quick-commerce sectors.",
+        "tool": "web_search",
+        "args": {
+          "query": "Eternal Limited Zomato main competitors food delivery quick commerce",
+          "max_results": 5
+        },
+        "depends_on": [],
+        "success_criteria": "List of top 3-5 competitors identified.",
+        "reasoning": "To identify the competitive landscape and key market rivals."
+      },
+      {
+        "id": 7,
+        "description": "Synthesize the competitive brief.",
+        "tool": "llm_synthesize",
+        "args": {
+          "focus": "Market positioning, financial growth, and competitive threats for Eternal Limited."
+        },
+        "depends_on": [
+          1,
+          5,
+          6
+        ],
+        "success_criteria": "A comprehensive report covering company identity, financial health, and competitive landscape.",
+        "reasoning": "To compile all gathered data into a structured competitive landscape report."
+      }
+    ]
+  },
+  "execution_summary": [
+    {
+      "step_id": 1,
+      "description": "Search for the current corporate structure and market positioning of Eternal Limited (formerly Zomato).",
+      "tool": "web_search",
+      "status": "succeeded",
+      "attempts": 1,
+      "duration_s": 6.234,
+      "what_happened": "5 search results (Eternal Limited - Wikipedia; Eternal Limited Marketing Analysis Repor)",
+      "error": null
+    },
+    {
+      "step_id": 2,
+      "description": "Search for the latest financial results or investor relations filings for Eternal Limited.",
+      "tool": "web_search",
+      "status": "succeeded",
+      "attempts": 1,
+      "duration_s": 3.672,
+      "what_happened": "3 search results (Financial Reports & Presentations | Eter; Investor Relations | Eternal - Zomato)",
+      "error": null
+    },
+    {
+      "step_id": 3,
+      "description": "Fetch the latest investor relations or financial report page for Eternal Limited.",
+      "tool": "fetch_page",
+      "status": "succeeded",
+      "attempts": 2,
+      "duration_s": 10.016,
+      "what_happened": "Fetched 4003 chars from https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf",
+      "error": null
+    },
+    {
+      "step_id": 4,
+      "description": "Extract key financial metrics from the fetched investor report.",
+      "tool": "extract_figures",
+      "status": "succeeded",
+      "attempts": 3,
+      "duration_s": 109.687,
+      "what_happened": "Extracted 3 grounded figure(s): current_quarter_adjusted_revenue=13968.0 [INR crore, Q2FY26], current_quarter_adjusted_ebitda=500.0 [INR crore, Q2FY26], previous_quarter_adjusted_ebitda=451.0 [INR crore, Q1FY26]",
+      "error": null
+    },
+    {
+      "step_id": 5,
+      "description": "Calculate the quarter-over-quarter revenue growth rate.",
+      "tool": "calculate",
+      "status": "failed",
+      "attempts": 0,
+      "duration_s": 17.203,
+      "what_happened": "Grounded calculation could not be constructed: The required figures for 'previous_quarter_revenue' are not present in the Extracted Figures.",
+      "error": "Grounded calculation could not be constructed: The required figures for 'previous_quarter_revenue' are not present in the Extracted Figures."
+    },
+    {
+      "step_id": 6,
+      "description": "Search for primary competitors in the food delivery and quick-commerce sectors.",
+      "tool": "web_search",
+      "status": "succeeded",
+      "attempts": 3,
+      "duration_s": 16.422,
+      "what_happened": "5 search results (Eternal Limited - Wikipedia; Zomato | Eternal)",
+      "error": null
+    },
+    {
+      "step_id": 7,
+      "description": "Synthesize the competitive brief.",
+      "tool": "llm_synthesize",
+      "status": "succeeded",
+      "attempts": 1,
+      "duration_s": 3.438,
+      "what_happened": "Synthesized grounded competitive-landscape brief",
+      "error": null
+    }
+  ],
+  "extracted_figures": [
+    {
+      "step_id": 4,
+      "name": "current_quarter_adjusted_revenue",
+      "value": 13968.0,
+      "unit": "INR crore",
+      "period": "Q2FY26",
+      "unit_unspecified": false,
+      "formatted": "13968.0 INR crore (Q2FY26)",
+      "quote": "Adjusted Revenue grew 172% YoY (85% QoQ) to INR 13,968 crore",
+      "source_urls": [
+        "https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf"
+      ]
+    },
+    {
+      "step_id": 4,
+      "name": "current_quarter_adjusted_ebitda",
+      "value": 500.0,
+      "unit": "INR crore",
+      "period": "Q2FY26",
+      "unit_unspecified": false,
+      "formatted": "500.0 INR crore (Q2FY26)",
+      "quote": "the business delivered an absolute Adjusted EBITDA of over INR 500 crore for the quarter",
+      "source_urls": [
+        "https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf"
+      ]
+    },
+    {
+      "step_id": 4,
+      "name": "previous_quarter_adjusted_ebitda",
+      "value": 451.0,
+      "unit": "INR crore",
+      "period": "Q1FY26",
+      "unit_unspecified": false,
+      "formatted": "451.0 INR crore (Q1FY26)",
+      "quote": "(vs INR 451 crore in Q1FY26)",
+      "source_urls": [
+        "https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf"
+      ]
+    }
+  ],
+  "key_findings": {
+    "overview": "Eternal Limited (formerly Zomato Limited) is a Gurugram-based multinational holding company operating a diversified digital ecosystem including food delivery (Zomato), quick-commerce (Blinkit), and B2B food supply (Hyperpure). As of Q2 FY26, the company reported consolidated Adjusted Revenue of INR 13,968 crore and an absolute Adjusted EBITDA of over INR 500 crore for the food delivery segment.",
+    "competitors": [
+      {
+        "name": "Swiggy",
+        "positioning": "Primary competitor in the Indian food delivery and quick-commerce sectors.",
+        "strengths": [
+          "Established duopoly participant in the Indian food delivery market."
+        ],
+        "weaknesses": [
+          "Market share competition with Eternal Limited's Blinkit and Zomato platforms."
+        ],
+        "citations": [
+          "https://economictimes.indiatimes.com/markets/stocks/news/eternal-extends-leadership-in-both-quick-commerce-food-delivery-bernstein-says-citing-5-data-points/articleshow/125407513.cms",
+          "https://univest.in/blogs/eternal-vs-swiggy-stock-comparison"
+        ]
+      }
+    ],
+    "market_signals": [
+      {
+        "signal": "Eternal Limited has shifted its quick-commerce business model to inventory ownership, significantly impacting reported revenue figures due to the inclusion of the full monetary value of goods sold.",
+        "citations": [
+          "https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf"
+        ]
+      },
+      {
+        "signal": "Quick-commerce growth accelerated to 137% YoY in Q2 FY26, with the company expanding its network to 1,816 stores.",
+        "citations": [
+          "https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf"
+        ]
+      }
+    ],
+    "strategic_takeaways": [
+      {
+        "takeaway": "The company is prioritizing market share growth in quick commerce, which has resulted in slower-than-anticipated margin improvements in that segment.",
+        "citations": [
+          "https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf"
+        ]
+      },
+      {
+        "takeaway": "Food delivery growth is showing signs of recovery, with NOV (Net Order Value) growth reaching 14% YoY in Q2 FY26.",
+        "citations": [
+          "https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf"
+        ]
+      }
+    ]
+  },
+  "sources": [
+    {
+      "url": "https://en.wikipedia.org/wiki/Eternal_Limited",
+      "title": "Eternal Limited - Wikipedia",
+      "snippet": "Eternal Limited (formerly known as Zomato Limited) is an Indian multinational technology and consumer-services holding company based in Gurugram, Haryana. It operates as the parent entity for several digital platforms in India, including the restaurant aggregator and food delivery service Zomato, the quick-commerce grocery delivery service Blinkit, the business-to-business (B2B) food supply ...",
+      "step_id": "1"
+    },
+    {
+      "url": "https://www.scribd.com/document/949312456/Marketing-Report-on-Eternal-Limited-Group-C5",
+      "title": "Eternal Limited Marketing Analysis Report",
+      "snippet": "The marketing report on Eternal Limited (formerly Zomato) outlines the company's history, product lines, financial performance, and target audience, highlighting its evolution from a restaurant aggregator to a leading food delivery service in India. It includes analyses such as SWOT, PESTEL, and Porter's Five Forces, along with growth strategies and market positioning. The report emphasizes ...",
+      "step_id": "1"
+    },
+    {
+      "url": "https://firmsworld.com/eternal-zomato/",
+      "title": "Eternal Limited (NSE: ZOMATO): Corporate Profile & Financials",
+      "snippet": "3 days ago · Eternal Limited (NSE: ZOMATO) FY 2026 corporate profile & audited financials: ₹543.64 B revenue, ₹3.66 B net income, business segments, subsidiaries, and strategy.",
+      "step_id": "1"
+    },
+    {
+      "url": "https://www.thecompanycheck.com/company/eternal-limited/L93030DL2010PLC198141",
+      "title": "Eternal Limited - Company Profile & Financials | The Company ...",
+      "snippet": "1 day ago · Eternal Limited (CIN L93030DL2010PLC198141): revenue ₹55,760 Cr (FY 2025-26), market cap ₹3,50,308 Cr. Active public limited company in New Delhi, Delhi.",
+      "step_id": "1"
+    },
+    {
+      "url": "https://www.scribd.com/document/908974407/Eternal-Ltd-Business-Economics-Analysis",
+      "title": "Eternal Limited: Business Model Insights | PDF | Market ...",
+      "snippet": "Aug 28, 2025 · Eternal Limited, originally Zomato, started as a restaurant directory service in 2008 to address information asymmetry in India's food services market. Following initial success, it expanded internationally and evolved into a transaction-based platform integrating online ordering and delivery logistics.",
+      "step_id": "1"
+    },
+    {
+      "url": "https://www.eternal.com/investor-relations/results/",
+      "title": "Financial Reports & Presentations | Eternal - Zomato",
+      "snippet": "The Investor Relations page contains information about Eternal's business for stockholders, potential investors, and financial analysts",
+      "step_id": "2"
+    },
+    {
+      "url": "https://www.eternal.com/investor-relations/",
+      "title": "Investor Relations | Eternal - Zomato",
+      "snippet": "The Investor Relations page contains information about Eternal's business for stockholders, potential investors, and financial analysts",
+      "step_id": "2"
+    },
+    {
+      "url": "https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf",
+      "title": "Headline Results for Q2FY26 - b.zmtcdn.com",
+      "snippet": "forward-looking statements. These statements include descriptions regarding the intent, belief or current expectations of the senior management of Eternal Limited (formerly known as Zomato Limited) (“Company”) subject to board approval, wherever applicable with respect to the results of operations and financi",
+      "step_id": "2"
+    },
+    {
+      "url": "https://www.eternal.com/our-businesses/zomato/",
+      "title": "Zomato | Eternal",
+      "snippet": "India's preferred food ordering and delivery service. Founded in 2008, Zomato has transformed the way millions of people discover and enjoy food. What began as a simple search and discovery platform has grown into a comprehensive food-tech ecosystem that connects consumers, restaurants, and delivery partners across India.",
+      "step_id": "6"
+    },
+    {
+      "url": "https://www.eternal.com/",
+      "title": "Eternal",
+      "snippet": "100% EV-based food deliveries by 2030 leading to the goal of Net- zero emissions across our food ordering and delivery value chain by 2033.",
+      "step_id": "6"
+    },
+    {
+      "url": "https://economictimes.indiatimes.com/markets/stocks/news/eternal-extends-leadership-in-both-quick-commerce-food-delivery-bernstein-says-citing-5-data-points/articleshow/125407513.cms",
+      "title": "Eternal extends leadership in both quick commerce & food ...",
+      "snippet": "Nov 18, 2025 · Bernstein says Eternal dominates Indias e-commerce through Blinkit and Zomato, leading app downloads, market share, and user growth as quick commerce rises and food delivery becomes a two-player race.",
+      "step_id": "6"
+    },
+    {
+      "url": "https://univest.in/blogs/eternal-vs-swiggy-stock-comparison",
+      "title": "Eternal vs Swiggy: Food Delivery Stocks Compared 2027",
+      "snippet": "5 days ago · Eternal vs Swiggy 2027: Q2 FY27 revenue, profit and loss, margins, P/B, cash burn and shareholding of India's two food delivery and quick commerce companies.",
+      "step_id": "6"
+    }
+  ],
+  "failures_and_recoveries": [
+    {
+      "step_id": 3,
+      "tool": "fetch_page",
+      "final_status": "succeeded",
+      "attempts": 2,
+      "recoveries": [
+        "Recovered via LLM argument reformulation: {\"url\": \"https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf\"}"
+      ],
+      "error": null
+    },
+    {
+      "step_id": 4,
+      "tool": "extract_figures",
+      "final_status": "succeeded",
+      "attempts": 3,
+      "recoveries": [
+        "Tried ranked source https://www.eternal.com/investor-relations/ -> Figure extraction incomplete/ungrounded (missing targets: ['current_quarter_revenue', 'previous_quarter_revenue'])",
+        "Reformulated targets: ['current_quarter_revenue', 'previous_quarter_revenue'] -> ['current_quarter_adjusted_revenue', 'previous_quarter_adjusted_revenue'] on fetched text #1 (https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf; reason: The source text provides 'Adjusted Revenue' for the current quarter (Q2FY26) and implies the previous quarter's figure through the provided growth percentage, though the absolute value for the previous quarter is not explicitly stated as a standalone figure. However, the text provides explicit 'Adjusted EBITDA' figures for both the current and previous quarters, which are comparable financial metrics.)"
+      ],
+      "error": null
+    },
+    {
+      "step_id": 5,
+      "tool": "calculate",
+      "final_status": "failed",
+      "attempts": 0,
+      "recoveries": [],
+      "error": "Grounded calculation could not be constructed: The required figures for 'previous_quarter_revenue' are not present in the Extracted Figures."
+    },
+    {
+      "step_id": 6,
+      "tool": "web_search",
+      "final_status": "succeeded",
+      "attempts": 3,
+      "recoveries": [
+        "Succeeded on retry 2 after transient failure."
+      ],
+      "error": null
+    }
+  ],
+  "limitations": [
+    "The calculation for quarter-over-quarter revenue growth could not be performed due to the absence of specific prior-quarter revenue figures in the provided source data.",
+    "Financial data is primarily sourced from Q2 FY26 reports; while some sources mention FY 2026 or FY 2027, specific audited breakdowns for the most recent periods are limited.",
+    "1 step(s) did not complete cleanly: Step 5 (failed)"
+  ],
+  "confidence_note": {
+    "level": "high",
+    "rationale": "The brief is based on official investor relations documents and reputable financial news sources. Financial figures are explicitly cited from the Q2 FY26 shareholder letter."
+  },
+  "metrics": {
+    "total_tool_calls": 8,
+    "llm_calls": 10,
+    "llm_cache_hits": 0,
+    "llm_call_budget": 15,
+    "steps_total": 7,
+    "steps_succeeded": 6,
+    "steps_failed": 1,
+    "steps_skipped": 0,
+    "sources_count": 12
+  }
+}

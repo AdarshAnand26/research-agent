@@ -1,0 +1,72 @@
+========================================================================
+RUN START  | run_id=run_20261201_122611_e1082c
+GOAL       | Competitive brief for Swiggy
+MODELS     | gemini-3.1-flash-lite -> gemini-3.5-flash-lite -> gemini-3.5-flash -> gemini-3.6-flash -> gemini-3.7-flash -> gemini-3.8-flash
+HOOK       | simulate_failure=web_search
+CACHE      | disabled
+========================================================================
+
+PLAN
+  Assumptions:
+    - Swiggy refers to the Indian food delivery and quick-commerce company.
+    - Financial data is available via public filings or recent news reports.
+    - The competitive landscape includes major players like Zomato and Zepto.
+  Steps:
+    [1] web_search: Search for Swiggy's current market status, recent rebranding, and primary competitors.
+        Reasoning: To establish the current operational identity and identify the main competitive set.
+        Args: {"query": "Swiggy company profile market position competitors recent rebranded", "max_results": 5}
+        Success Criteria: Identify at least 3 major competitors and confirm current corporate status.
+    [2] web_search: Search for Swiggy's latest financial performance metrics.
+        Reasoning: To gather raw data for financial analysis.
+        Args: {"query": "Swiggy latest annual revenue and net profit recent report", "max_results": 5}
+        Success Criteria: Find at least one reliable source containing recent revenue or profit figures.
+    [3] fetch_page (depends_on=[1]): Fetch detailed information from a primary source regarding Swiggy's business model and recent strategic shifts.
+        Reasoning: To get granular details on their quick-commerce (Instamart) and food delivery strategy.
+        Args: {"url": "https://www.swiggy.com/about-us"}
+        Success Criteria: Extract qualitative data on business segments.
+    [4] extract_figures (depends_on=[2]): Extract financial figures from the search results.
+        Reasoning: To prepare the data for calculation.
+        Args: {"source_step": 2, "targets": ["annual_revenue", "net_profit"]}
+        Success Criteria: Successfully extract numeric values for revenue and profit.
+    [5] calculate (depends_on=[4]): Calculate the profit margin ratio.
+        Reasoning: To quantify financial efficiency using symbolic variables.
+        Args: {"expression": "net_profit / annual_revenue", "source_step": 4}
+        Success Criteria: Obtain a valid ratio result.
+    [6] llm_synthesize (depends_on=[1, 3, 5]): Synthesize all gathered information into a competitive brief.
+        Reasoning: To provide the final deliverable.
+        Args: {"focus": "Swiggy's competitive landscape, financial health, and strategic positioning in the Indian market."}
+        Success Criteria: A comprehensive brief covering market position, competitors, and financial performance.
+
+STEP 1 (web_search) | Search for Swiggy's current market status, recent rebranding, and primary competitors.
+  -> args: {"query": "Swiggy company profile market position competitors recent rebranded", "max_results": 5}
+  [RETRY/RECOVER] (retry_backoff) Attempt 1/3 after error: Simulated timeout for tool 'web_search' (sleep 1.00s)
+  RESULT: SUCCEEDED (attempts=2, duration=6.36s) | 5 search results (Swiggy Limited (SWIGGY) Competitive Anal; Swiggy - 2026 Company Profile, Team, Fun)
+STEP 2 (web_search) | Search for Swiggy's latest financial performance metrics.
+  -> args: {"query": "Swiggy latest annual revenue and net profit recent report", "max_results": 5}
+  RESULT: SUCCEEDED (attempts=1, duration=3.98s) | 5 search results (Reports and Publications - Swiggy; Financial Results - Swiggy)
+STEP 3 (fetch_page) | Fetch detailed information from a primary source regarding Swiggy's business model and recent strategic shifts.
+  -> args: {"url": "https://www.swiggy.com/about-us"}
+  [RETRY/RECOVER] (reformulate_args) Trying LLM-reformulated args: {"url": "https://www.swiggy.com/corporate/investor-relations/reports-and-publications/"}
+  RESULT: SUCCEEDED (attempts=2, duration=4.53s) | Fetched 4002 chars from https://www.swiggy.com/corporate/investor-relations/reports-and-publications/
+STEP 4 (extract_figures) | Extract financial figures from the search results.
+  -> args: {"source_step": 2, "targets": ["annual_revenue", "net_profit"]}
+  [RETRY/RECOVER] (reformulate_targets) Targets ['annual_revenue', 'net_profit'] not found across 1 source(s); checking https://www.swiggy.com/corporate/investor-relations/reports-and-publications/ for reformulated metrics (e.g. YoY/annual).
+  RESULT: SUCCEEDED (attempts=2, duration=3.03s) | Extracted 1 grounded figure(s): annual_revenue=230530000000.0
+STEP 5 (calculate) | Calculate the profit margin ratio.
+  -> args: {"expression": "net_profit / annual_revenue", "source_step": 4}
+  RESULT: FAILED (attempts=0, duration=1.77s) | Grounded calculation could not be constructed: The required variable 'net_profit' is not present in the Extracted Figures.
+  ERROR : Grounded calculation could not be constructed: The required variable 'net_profit' is not present in the Extracted Figures.
+STEP 6 (llm_synthesize) | Synthesize all gathered information into a competitive brief.
+  -> args: {"focus": "Swiggy's competitive landscape, financial health, and strategic positioning in the Indian market."}
+  RESULT: SUCCEEDED (attempts=1, duration=4.19s) | Synthesized grounded competitive-landscape brief
+
+========================================================================
+FINAL REPORT
+  JSON       : runs\02_search_failure\report.json
+  Markdown   : runs\02_search_failure\report.md
+  Trace JSONL: runs\02_search_failure\trace.jsonl
+  Transcript : runs\02_search_failure\transcript.txt
+  Steps      : 5/6 succeeded | tool_calls=5
+  LLM Model  : gemini-3.1-flash-lite (fallbacks=0)
+  LLM Calls  : 7 real call(s) (cache_hits=0)
+========================================================================

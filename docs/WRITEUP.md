@@ -1,0 +1,23 @@
+# Design Write-Up: Agentic Competitive-Landscape Brief Agent
+
+## Design Decisions
+
+When designing this agent, I optimized for **inspectability, bounded execution, and graceful recovery** over open-ended autonomy. Free-form ReAct loops can wander, burn rate-limit quota, or silently hallucinate around failed tool calls. Instead, I chose an explicit **Plan-Execute-Synthesize** architecture with strict JSON contracts at every boundary.
+
+1. **Upfront Validated Planning with Explicit Assumptions**: The planner (`agent/planner.py`) produces a 4-to-8-step DAG before any tool runs and prints the full plan with per-step reasoning and explicit `assumptions`. Validating tool names, acyclic dependencies, and a mandatory terminal `llm_synthesize` step (with a single targeted repair re-prompt on error) prevents malformed plans from wasting live API calls.
+2. **Hybrid Argument Resolution**: Rather than burning an LLM call before every step, `PlanExecutor` resolves deterministic templates like `{{step_1.urls[0]}}` locally in O(1) and only invokes an LLM argument-resolution call when a step has unresolved symbolic placeholders. Similarly, `check_step_result` runs cheap programmatic assertions first (non-empty results, HTTP text length, numeric types) and only triggers an LLM judge when keyword overlap suggests the content might be off-topic.
+3. **Structured 4-Rung Self-Correction Ladder**: Every tool conforms to a non-raising `{"ok", "data", "error", "retryable"}` envelope. When a step fails, the executor climbs a predictable ladder: (1) exponential-backoff retries if `retryable=True`, (2) LLM argument reformulation (e.g., broadening an empty query or selecting an untried URL), (3) alternative tool/source fallback (such as falling back from a blocked `fetch_page` to a targeted `web_search`), and (4) marking the step `failed` while continuing independent steps and surfacing the gap in the final report.
+4. **Strict Grounding, Calculation Verification & Freshness Checks**: The reporter supplies an explicit allow-list of collected URLs and tool outputs, while `evaluate.py` verifies zero hallucinated citations. To prevent ungrounded arithmetic, the planner requires any financial `fetch_page` step to depend on a financial-results/IR `web_search` query (after checking for company rebrands/legal-name changes first), and calculations follow a two-stage `extract_figures -> calculate` flow where every figure returns `value`, `unit`, `period` (flagging missing metadata as `"unit unspecified"` rather than guessing), and a verbatim quote, and every number in the final `calculate` expression is verified against that source text. Both planning and synthesis inject today's date (avoiding hardcoded years), and `report.json`/`report.md` record `data_freshness` with a staleness warning if the newest source is over 12 months old.
+
+## Limitations
+
+- **HTML-Only Extraction**: `fetch_page` uses `requests` + `BeautifulSoup` without a headless browser, so JavaScript-rendered SPAs, paywalled articles, or strict Cloudflare-protected sites yield short text or HTTP 403 errors. In those cases, the executor falls back to search snippets rather than full article text.
+- **DuckDuckGo Snippet Variance**: `ddgs` is free and keyless, which is great for zero-setup portability, but search quality and regional ranking fluctuate across queries and occasional rate limits.
+- **Sequential Execution & Rate-Limit Pacing**: Steps execute sequentially with configurable inter-call pacing (`GEMINI_MIN_INTERVAL`) to stay within Gemini free-tier RPM limits; parallelizing independent `web_search` steps is safe, whereas parallelizing LLM calls would trigger 429s.
+- **Model Churn & Configurable Fallback**: Gemini model names change and retire over time, so the model is configurable via `GEMINI_MODEL` / `--model` with an automatic fallback chain (`GEMINI_FALLBACK_MODELS`) that immediately skips `404`/`403` models and backs off before switching on `503`/`429`.
+
+## What I Would Do Differently With More Time
+
+1. **Parallel Fan-Out for Independent Research Steps**: I would run independent `web_search` and `fetch_page` branches concurrently via `asyncio` or a bounded thread pool while keeping LLM calls rate-limited through a token-bucket queue.
+2. **Claim-Level Fact Verification**: Beyond URL allow-list checks, I would add a lightweight entailment verifier that checks each competitor bullet against the exact fetched passage or snippet before emitting `report.md`.
+3. **Rich Financial & SEC/Filing Connectors**: Adding structured adapters (e.g., Wikipedia/Wikidata summaries, SEC EDGAR filings for public companies, or RSS news feeds) would dramatically improve quantitative accuracy for `calculate` steps compared to generic web snippets.

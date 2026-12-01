@@ -1,0 +1,83 @@
+========================================================================
+RUN START  | run_id=run_20261201_123338_583cb9
+GOAL       | Competitive brief for Eternal Limited (formerly Zomato)
+MODELS     | gemini-3.1-flash-lite -> gemini-3.5-flash-lite -> gemini-3.5-flash -> gemini-3.6-flash -> gemini-3.7-flash -> gemini-3.8-flash
+CACHE      | disabled
+========================================================================
+
+PLAN
+  Assumptions:
+    - The user refers to the Indian food delivery and quick-commerce company Zomato, which has recently undergone corporate restructuring or rebranding to 'Eternal Limited'.
+    - The research will focus on the current market position, key competitors in food delivery and quick-commerce, and recent financial performance.
+  Steps:
+    [1] web_search: Search for the current corporate structure and market positioning of Eternal Limited (formerly Zomato).
+        Reasoning: To confirm the rebranding and identify the primary business segments and current market standing.
+        Args: {"query": "Eternal Limited formerly Zomato corporate structure market positioning", "max_results": 5}
+        Success Criteria: Identify the official website or recent news confirming the rebranding and current business scope.
+    [2] web_search: Search for the latest financial results or investor relations filings for Eternal Limited.
+        Reasoning: To obtain a specific URL for financial data as required by the validation rules.
+        Args: {"query": "Eternal Limited Zomato quarterly financial results investor relations report", "max_results": 3}
+        Success Criteria: Obtain a valid URL for the company's investor relations or financial report page.
+    [3] fetch_page (depends_on=[2]): Fetch the latest investor relations or financial report page for Eternal Limited.
+        Reasoning: To obtain raw financial data for performance analysis from a targeted financial source.
+        Args: {"url": "{{step_2.urls[0]}}"}
+        Success Criteria: Successfully retrieve text containing recent revenue and profit figures.
+    [4] extract_figures (depends_on=[3]): Extract key financial metrics from the fetched investor report.
+        Reasoning: To isolate specific figures needed for performance calculations.
+        Args: {"source_step": 3, "targets": ["current_quarter_revenue", "previous_quarter_revenue"]}
+        Success Criteria: Successfully extract numeric values for revenue metrics.
+    [5] calculate (depends_on=[4]): Calculate the quarter-over-quarter revenue growth rate.
+        Reasoning: To quantify the growth trajectory of the company using extracted figures.
+        Args: {"expression": "(current_quarter_revenue - previous_quarter_revenue) / previous_quarter_revenue", "source_step": 4}
+        Success Criteria: Produce a valid growth percentage result.
+    [6] web_search: Search for primary competitors in the food delivery and quick-commerce sectors.
+        Reasoning: To identify the competitive landscape and key market rivals.
+        Args: {"query": "Eternal Limited Zomato main competitors food delivery quick commerce", "max_results": 5}
+        Success Criteria: List of top 3-5 competitors identified.
+    [7] llm_synthesize (depends_on=[1, 5, 6]): Synthesize the competitive brief.
+        Reasoning: To compile all gathered data into a structured competitive landscape report.
+        Args: {"focus": "Market positioning, financial growth, and competitive threats for Eternal Limited."}
+        Success Criteria: A comprehensive report covering company identity, financial health, and competitive landscape.
+
+STEP 1 (web_search) | Search for the current corporate structure and market positioning of Eternal Limited (formerly Zomato).
+  -> args: {"query": "Eternal Limited formerly Zomato corporate structure market positioning", "max_results": 5}
+  RESULT: SUCCEEDED (attempts=1, duration=6.23s) | 5 search results (Eternal Limited - Wikipedia; Eternal Limited Marketing Analysis Repor)
+STEP 2 (web_search) | Search for the latest financial results or investor relations filings for Eternal Limited.
+  -> args: {"query": "Eternal Limited Zomato quarterly financial results investor relations report", "max_results": 3}
+  RESULT: SUCCEEDED (attempts=1, duration=3.67s) | 3 search results (Financial Reports & Presentations | Eter; Investor Relations | Eternal - Zomato)
+  [SOURCE RANK] Selected URL for step 3 from step 2 (score=99.0, reason=official company / investor-relations domain): https://www.eternal.com/investor-relations/results/
+STEP 3 (fetch_page) | Fetch the latest investor relations or financial report page for Eternal Limited.
+  -> args: {"url": "https://www.eternal.com/investor-relations/results/"}
+  [RETRY/RECOVER] (reformulate_args) Trying LLM-reformulated args: {"url": "https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf"}
+  RESULT: SUCCEEDED (attempts=2, duration=10.02s) | Fetched 4003 chars from https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf
+STEP 4 (extract_figures) | Extract key financial metrics from the fetched investor report.
+  -> args: {"source_step": 3, "targets": ["current_quarter_revenue", "previous_quarter_revenue"]}
+  [LLM] gemini-3.1-flash-lite -> 500 (attempt 1/3), backing off 2.4s
+  [LLM] gemini-3.1-flash-lite -> 504 (attempt 2/3), backing off 4.4s
+  [RETRY/RECOVER] (extract_next_source) Source 1 failed (Figure extraction incomplete/ungrounded (missing targets: ['previous_quarter_revenue'])); trying next-best ranked URL (score=96.99, official company / investor-relations domain): https://www.eternal.com/investor-relations/
+  [RETRY/RECOVER] (reformulate_targets) Targets ['current_quarter_revenue', 'previous_quarter_revenue'] not found across 2 source(s); re-examining already-fetched text #1 from https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf (4003 chars) for alternative comparable metrics.
+  [RETRY/RECOVER] (reformulate_targets) Reformulated targets: ['current_quarter_revenue', 'previous_quarter_revenue'] -> ['current_quarter_adjusted_revenue', 'previous_quarter_adjusted_revenue'] on fetched text #1 (https://b.zmtcdn.com/investor-relations/Eternal_Shareholders_Letter_Q2FY26_Results.pdf; reason: The source text provides 'Adjusted Revenue' for the current quarter (Q2FY26) and implies the previous quarter's figure through the provided growth percentage, though the absolute value for the previous quarter is not explicitly stated as a standalone figure. However, the text provides explicit 'Adjusted EBITDA' figures for both the current and previous quarters, which are comparable financial metrics.)
+  RESULT: SUCCEEDED (attempts=3, duration=109.69s) | Extracted 3 grounded figure(s): current_quarter_adjusted_revenue=13968.0 [INR crore, Q2FY26], current_quarter_adjusted_ebitda=500.0 [INR crore, Q2FY26], previous_quarter_adjusted_ebitda=451.0 [INR crore, Q1FY26]
+STEP 5 (calculate) | Calculate the quarter-over-quarter revenue growth rate.
+  -> args: {"expression": "(current_quarter_revenue - previous_quarter_revenue) / previous_quarter_revenue", "source_step": 4}
+  RESULT: FAILED (attempts=0, duration=17.20s) | Grounded calculation could not be constructed: The required figures for 'previous_quarter_revenue' are not present in the Extracted Figures.
+  ERROR : Grounded calculation could not be constructed: The required figures for 'previous_quarter_revenue' are not present in the Extracted Figures.
+STEP 6 (web_search) | Search for primary competitors in the food delivery and quick-commerce sectors.
+  -> args: {"query": "Eternal Limited Zomato main competitors food delivery quick commerce", "max_results": 5}
+  [RETRY/RECOVER] (retry_backoff) Attempt 1/3 after error: web_search error: DDGSException: No results found. (sleep 1.00s)
+  [RETRY/RECOVER] (retry_backoff) Attempt 2/3 after error: web_search error: DDGSException: No results found. (sleep 2.00s)
+  RESULT: SUCCEEDED (attempts=3, duration=16.42s) | 5 search results (Eternal Limited - Wikipedia; Zomato | Eternal)
+STEP 7 (llm_synthesize) | Synthesize the competitive brief.
+  -> args: {"focus": "Market positioning, financial growth, and competitive threats for Eternal Limited."}
+  RESULT: SUCCEEDED (attempts=1, duration=3.44s) | Synthesized grounded competitive-landscape brief
+
+========================================================================
+FINAL REPORT
+  JSON       : runs\01_normal\report.json
+  Markdown   : runs\01_normal\report.md
+  Trace JSONL: runs\01_normal\trace.jsonl
+  Transcript : runs\01_normal\transcript.txt
+  Steps      : 6/7 succeeded | tool_calls=8
+  LLM Model  : gemini-3.1-flash-lite (fallbacks=0)
+  LLM Calls  : 10 real call(s) (cache_hits=0)
+========================================================================

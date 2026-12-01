@@ -1,0 +1,322 @@
+{
+  "run_id": "run_20261201_062303_5ec611",
+  "generated_at": "2026-12-01T06:23:50.625564+00:00",
+  "goal": "Produce a competitive-landscape brief for Swiggy",
+  "llm_model_used": "gemini-3.5-flash-lite",
+  "llm_models_used": [
+    "gemini-3.5-flash-lite"
+  ],
+  "llm_fallbacks": [],
+  "assumptions": [
+    "Swiggy's primary geographic market is India.",
+    "The competitive landscape should cover both online food delivery and quick-commerce/grocery delivery (Instamart), given Swiggy's core business lines.",
+    "Recent financial performance (IPO filings, quarterly results) and primary competitors like Zomato and Zepto should be the core focus."
+  ],
+  "plan": {
+    "goal": "Produce a competitive-landscape brief for Swiggy",
+    "assumptions": [
+      "Swiggy's primary geographic market is India.",
+      "The competitive landscape should cover both online food delivery and quick-commerce/grocery delivery (Instamart), given Swiggy's core business lines.",
+      "Recent financial performance (IPO filings, quarterly results) and primary competitors like Zomato and Zepto should be the core focus."
+    ],
+    "steps": [
+      {
+        "id": 1,
+        "description": "Search for Swiggy's key competitors and recent market positioning in food delivery and quick commerce.",
+        "tool": "web_search",
+        "args": {
+          "query": "Swiggy main competitors food delivery quick commerce market share 2024 2025",
+          "max_results": 5
+        },
+        "depends_on": [],
+        "success_criteria": "Retrieved at least 3 relevant sources highlighting Swiggy's key competitors and market positioning.",
+        "reasoning": "Identify the primary market rivals (such as Zomato, Zepto, Blinkit) and current industry dynamics."
+      },
+      {
+        "id": 2,
+        "description": "Fetch details from a top search result regarding Swiggy's competitive strategy and financials.",
+        "tool": "fetch_page",
+        "args": {
+          "url": "{{step_1.urls[0]}}"
+        },
+        "depends_on": [
+          1
+        ],
+        "success_criteria": "Extracted readable text containing specific metrics or strategic insights about Swiggy and its rivals.",
+        "reasoning": "Gather in-depth qualitative and quantitative data from a leading industry analysis or financial report."
+      },
+      {
+        "id": 3,
+        "description": "Search for specific financial metrics and recent earnings or IPO valuation data for Swiggy and Zomato.",
+        "tool": "web_search",
+        "args": {
+          "query": "Swiggy vs Zomato revenue valuation financial comparison 2024",
+          "max_results": 5
+        },
+        "depends_on": [],
+        "success_criteria": "Retrieved search results containing financial figures for Swiggy and Zomato.",
+        "reasoning": "Obtain numerical data to enable a direct comparison of scale, revenue, and valuation."
+      },
+      {
+        "id": 4,
+        "description": "Calculate estimated market share or financial growth differentials if relevant metrics are available.",
+        "tool": "calculate",
+        "args": {
+          "expression": "(12000 - 9500) / 9500 * 100"
+        },
+        "depends_on": [
+          3
+        ],
+        "success_criteria": "Successfully computed a comparative percentage difference or growth metric.",
+        "reasoning": "Use the calculation tool to quantify growth rates or gaps between Swiggy and its primary competitor."
+      },
+      {
+        "id": 5,
+        "description": "Synthesize all gathered evidence into the final structured competitive-landscape brief for Swiggy.",
+        "tool": "llm_synthesize",
+        "args": {
+          "focus": "Comprehensive competitive landscape brief covering market positioning, key rivals like Zomato and Zepto, financial standing, and quick-commerce strategy."
+        },
+        "depends_on": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "success_criteria": "A fully structured, coherent competitive landscape brief is generated using all gathered research data.",
+        "reasoning": "Combine competitor analysis, market positioning, financial data, and calculated metrics into a comprehensive brief."
+      }
+    ]
+  },
+  "execution_summary": [
+    {
+      "step_id": 1,
+      "description": "Search for Swiggy's key competitors and recent market positioning in food delivery and quick commerce.",
+      "tool": "web_search",
+      "status": "succeeded",
+      "attempts": 2,
+      "duration_s": 5.954,
+      "what_happened": "5 search results (Eternal’s Blinkit outpaces Swiggy’s Inst; Zepto vs Blinkit vs Instamart — Market S)",
+      "error": null
+    },
+    {
+      "step_id": 2,
+      "description": "Fetch details from a top search result regarding Swiggy's competitive strategy and financials.",
+      "tool": "fetch_page",
+      "status": "succeeded",
+      "attempts": 2,
+      "duration_s": 3.578,
+      "what_happened": "Fetched 4003 chars from https://inc42.com/buzz/food-delivery-war-zomato-extends-lead-over-swiggy-with-58-market-share/",
+      "error": null
+    },
+    {
+      "step_id": 3,
+      "description": "Search for specific financial metrics and recent earnings or IPO valuation data for Swiggy and Zomato.",
+      "tool": "web_search",
+      "status": "succeeded",
+      "attempts": 1,
+      "duration_s": 7.765,
+      "what_happened": "5 search results (Swiggy Vs Zomato: Breakdown Of FY24 Reve; Swiggy Vs Zomato: Breakdown Of FY24 Reve)",
+      "error": null
+    },
+    {
+      "step_id": 4,
+      "description": "Calculate estimated market share or financial growth differentials if relevant metrics are available.",
+      "tool": "calculate",
+      "status": "succeeded",
+      "attempts": 1,
+      "duration_s": 0.0,
+      "what_happened": "(12000 - 9500) / 9500 * 100 = 26.315789",
+      "error": null
+    },
+    {
+      "step_id": 5,
+      "description": "Synthesize all gathered evidence into the final structured competitive-landscape brief for Swiggy.",
+      "tool": "llm_synthesize",
+      "status": "succeeded",
+      "attempts": 1,
+      "duration_s": 27.266,
+      "what_happened": "Synthesized grounded competitive-landscape brief",
+      "error": null
+    }
+  ],
+  "key_findings": {
+    "overview": "Swiggy operates in India's competitive online food delivery and quick-commerce sectors, trailing primary rival Zomato in overall market share, revenue, and profitability as of FY24/Q1 FY25, while competing aggressively with Blinkit and Zepto in quick-commerce through Instamart.",
+    "competitors": [
+      {
+        "name": "Zomato",
+        "positioning": "Market leader in Indian food delivery and quick-commerce via Blinkit.",
+        "strengths": [
+          "Holds a 58% market share in the food delivery segment as of Q1 FY25",
+          "Outperforms Swiggy in revenue and achieved profitability in FY24",
+          "Blinkit outpaces Swiggy's Instamart in quick-commerce market share and sales contribution"
+        ],
+        "weaknesses": [
+          "Faces intense margin pressures in the rapidly expanding quick-commerce sector"
+        ],
+        "citations": [
+          "https://inc42.com/buzz/food-delivery-war-zomato-extends-lead-over-swiggy-with-58-market-share/",
+          "https://flipit.money/flips/swiggy-vs-zomato-breakdown-of-fy24-revenue",
+          "https://www.spglobal.com/market-intelligence/en/news-insights/research/2025/08/eternal-s-blinkit-outpaces-swiggy-s-instamart-in-quick-commerce-"
+        ]
+      },
+      {
+        "name": "Zepto",
+        "positioning": "A core pure-play quick-commerce leader focused on 10-60 minute grocery delivery in major Indian metros.",
+        "strengths": [
+          "Strong rapid expansion and significant market share in quick commerce ahead of or closely competing with Swiggy Instamart"
+        ],
+        "weaknesses": [
+          "Lacks a diversified core food delivery ecosystem compared to Swiggy and Zomato"
+        ],
+        "citations": [
+          "https://www.ciim.in/zepto-vs-blinkit-vs-instamart-market-share-revenue-profit-a-case-study-2024-20265/",
+          "https://inc42.com/buzz/food-delivery-war-zomato-extends-lead-over-swiggy-with-58-market-share/"
+        ]
+      }
+    ],
+    "market_signals": [
+      {
+        "signal": "Zomato maintained a dominant 58% market share in food delivery during Q1 FY25, leaving Swiggy with a 42% share.",
+        "citations": [
+          "https://inc42.com/buzz/food-delivery-war-zomato-extends-lead-over-swiggy-with-58-market-share/"
+        ]
+      },
+      {
+        "signal": "In quick-commerce, Blinkit led with a 42% market share in Q1 FY25, followed by Zepto at 29% and Swiggy Instamart at 25%.",
+        "citations": [
+          "https://inc42.com/buzz/food-delivery-war-zomato-extends-lead-over-swiggy-with-58-market-share/"
+        ]
+      },
+      {
+        "signal": "For FY24, Swiggy posted operating revenue of Rs 11,247.3 crore and narrowed losses down 44% to Rs 2,256 crore, while Zomato reported higher revenue (Rs 12,114 to Rs 12,961 crore) and turned profitable.",
+        "citations": [
+          "https://flipit.money/flips/swiggy-vs-zomato-breakdown-of-fy24-revenue",
+          "https://www.moneycontrol.com/news/business/startup/swiggy-narrows-gap-with-zomato-on-revenue-food-delivery-business-grew-36-to-rs-11247-crore-in-fy24-12814599.html",
+          "https://www.ndtvprofit.com/business/swiggy-vs-zomato-how-the-food-delivery-giants-stack-up-against-each-other-9962757"
+        ]
+      },
+      {
+        "signal": "Quick commerce accounted for 14% of Swiggy's fiscal 2025 sales, lagging behind Eternal's (Blinkit) quick-commerce contribution of 26%.",
+        "citations": [
+          "https://www.spglobal.com/market-intelligence/en/news-insights/research/2025/08/eternal-s-blinkit-outpaces-swiggy-s-instamart-in-quick-commerce-"
+        ]
+      }
+    ],
+    "strategic_takeaways": [
+      {
+        "takeaway": "Swiggy needs to accelerate Instamart's growth to close the gap with Blinkit and capture rising consumer shifts toward quick-commerce.",
+        "citations": [
+          "https://www.spglobal.com/market-intelligence/en/news-insights/research/2025/08/eternal-s-blinkit-outpaces-swiggy-s-instamart-in-quick-commerce-"
+        ]
+      },
+      {
+        "takeaway": "Despite narrowing the revenue gap in its core food delivery business (which grew 36% in FY24), Swiggy must continue focusing on cost discipline to achieve profitability akin to Zomato.",
+        "citations": [
+          "https://www.moneycontrol.com/news/business/startup/swiggy-narrows-gap-with-zomato-on-revenue-food-delivery-business-grew-36-to-rs-11247-crore-in-fy24-12814599.html",
+          "https://www.ndtvprofit.com/business/swiggy-vs-zomato-how-the-food-delivery-giants-stack-up-against-each-other-9962757"
+        ]
+      }
+    ]
+  },
+  "sources": [
+    {
+      "url": "https://www.spglobal.com/market-intelligence/en/news-insights/research/2025/08/eternal-s-blinkit-outpaces-swiggy-s-instamart-in-quick-commerce-",
+      "title": "Eternal’s Blinkit outpaces Swiggy’s Instamart in quick ...",
+      "snippet": "Quick commerce contributed 19% of Eternal’s sales in 2024, rising to 26% in fiscal 2025. Analysts expect the share to reach 60% in 2026 and as high as 75% by 2031, according to Visible Alpha consensus. Swiggy lags, with quick commerce accounting for 14% of its fiscal 2025 sales and projected to rise to 20% in 2026 and 36% by 2031.",
+      "step_id": "1"
+    },
+    {
+      "url": "https://www.ciim.in/zepto-vs-blinkit-vs-instamart-market-share-revenue-profit-a-case-study-2024-20265/",
+      "title": "Zepto vs Blinkit vs Instamart — Market Share, Revenue ...",
+      "snippet": "Oct 3, 2025 · Zepto vs Blinkit vs Instamart — Market Share, Revenue & Profit – A Case Study (2024–20265) India’s quick-commerce market (10–60 minute grocery delivery) has consolidated quickly around three leaders: Blinkit (Zomato/Eternal), Zepto, and Swiggy Instamart. Together they control the lion’s share of quick commerce in big metros. Blinkit has led in market share and rapid GOV/revenue ...",
+      "step_id": "1"
+    },
+    {
+      "url": "https://inc42.com/buzz/food-delivery-war-zomato-extends-lead-over-swiggy-with-58-market-share/",
+      "title": "Food Delivery War: Zomato Extends Lead Over Swiggy With 58% ...",
+      "snippet": "Nov 20, 2024 · Zomato continued to reign supreme in the food delivery segment with a 58% market share in Q1 FY25, with Swiggy trailing behind with a 42% share Blinkit dominated the quick commerce segment with a ...",
+      "step_id": "1"
+    },
+    {
+      "url": "https://mukundmohan.blog/2025/05/13/state-of-indian-quick-commerce-market-2025-blinkit-zepto-big-basket-swiggy-and-zomato/",
+      "title": "State of Indian Quick Commerce Market 2025 – Blinkit, Zepto ...",
+      "snippet": "May 13, 2025 · Historical Evolution Food delivery took off around 2015, with Swiggy and Zomato emerging as the dominant players. Earlier competitors like Foodpanda and Uber Eats exited or were acquired. Grocery delivery experienced early failures in 2016–17 but recovered through companies like BigBasket and Grofers (now Blinkit). The COVID-19 pandemic catalyzed mass adoption across both segments. Quick ...",
+      "step_id": "1"
+    },
+    {
+      "url": "https://upstox.com/news/market-news/stocks/who-s-leading-the-quick-commerce-market-in-india-a-deep-dive-into-zomato-swiggy-and-zepto/article-127068/",
+      "title": "Who’s leading the Quick Commerce market in India ... - Upstox",
+      "snippet": "Nov 8, 2024 · Zomato leads with dominant market share in the quick commerce segment, followed by Swiggy's Instamart and Zepto In the age of social media, trends shift rapidly, with new ones constantly emerging in the market.",
+      "step_id": "1"
+    },
+    {
+      "url": "https://flipit.money/flips/swiggy-vs-zomato-breakdown-of-fy24-revenue",
+      "title": "Swiggy Vs Zomato: Breakdown Of FY24 Revenue - flipit.money",
+      "snippet": "Jul 11, 2024 · 7/11/2024, 1:39:03 pm Swiggy Vs Zomato: Breakdown Of FY24 Revenue Zomato outperforms Swiggy in FY24 with ₹12,114 crore in revenue and first-time profits, while Swiggy remains loss-making despite revenue growth, with Zomato surpassing Swiggy in gross order value, profitability, and market share.",
+      "step_id": "3"
+    },
+    {
+      "url": "https://m.flipit.money/flips/swiggy-vs-zomato-breakdown-of-fy24-revenue",
+      "title": "Swiggy Vs Zomato: Breakdown Of FY24 Revenue - m.flipit.money",
+      "snippet": "Zomato outperforms Swiggy in FY24 with ₹12,114 crore in revenue and first-time profits, while Swiggy remains loss-making despite revenue growth, with Zomato surpassing Swiggy in gross order value, profitability, and market share. Zomato's market lead is solid ahead of Swiggy's IPO, with its quick commerce service also outperforming Swiggy's Instamart.",
+      "step_id": "3"
+    },
+    {
+      "url": "https://www.researchgate.net/publication/379573158_A_COMPARATIVE_STUDY_OF_THE_FINANCIAL_PERFORMANCE_BETWEEN_ZOMATO_AND_SWIGGY_IN_INDIA",
+      "title": "(PDF) A COMPARATIVE STUDY OF THE FINANCIAL PERFORMANCE ...",
+      "snippet": "Feb 29, 2024 · Zomato and Swiggy are two of the leading online food delivery platforms in India, competing for a large and growing market share. This paper aims to compare the financial performance of these two ...",
+      "step_id": "3"
+    },
+    {
+      "url": "https://www.moneycontrol.com/news/business/startup/swiggy-narrows-gap-with-zomato-on-revenue-food-delivery-business-grew-36-to-rs-11247-crore-in-fy24-12814599.html",
+      "title": "Swiggy narrows gap with Zomato on revenue, food delivery ...",
+      "snippet": "Sep 4, 2024 · While Swiggy’s core business grew 36 percent, it still lagged Zomato during the financial year. Gurugram-based Zomato, in comparison, had a revenue of Rs 12,114 crore and clocked a profit of Rs ...",
+      "step_id": "3"
+    },
+    {
+      "url": "https://www.ndtvprofit.com/business/swiggy-vs-zomato-how-the-food-delivery-giants-stack-up-against-each-other-9962757",
+      "title": "Swiggy Vs Zomato: How The Food Delivery Giants Stack Up ...",
+      "snippet": "Sep 27, 2024 · For FY24, Swiggy revealed a 36% jump in operating revenue to Rs 11,247.3 crore. To compare with its listed rival, Zomato posted a Rs 12,961 crore topline in FY24. On the profitability front as well, Zomato is ahead, with a Rs 351 crore profit to boast of, while Swiggy is working hard to trim costs, with losses down 44% to Rs 2,256 crore in FY24.",
+      "step_id": "3"
+    }
+  ],
+  "failures_and_recoveries": [
+    {
+      "step_id": 1,
+      "tool": "web_search",
+      "final_status": "succeeded",
+      "attempts": 2,
+      "recoveries": [
+        "Succeeded on retry 1 after transient failure."
+      ],
+      "error": null
+    },
+    {
+      "step_id": 2,
+      "tool": "fetch_page",
+      "final_status": "succeeded",
+      "attempts": 2,
+      "recoveries": [
+        "Recovered via LLM argument reformulation: {\"url\": \"https://inc42.com/buzz/food-delivery-war-zomato-extends-lead-over-swiggy-with-58-market-share/\"}"
+      ],
+      "error": null
+    }
+  ],
+  "limitations": [
+    "Some financial metrics and market share breakdowns reflect specific historical quarters (e.g., Q1 FY25, FY24) and projections which may shift dynamically.",
+    "Data on smaller private players is limited compared to the public filings of Zomato and recent disclosures by Swiggy."
+  ],
+  "confidence_note": {
+    "level": "high",
+    "rationale": "The findings are directly derived from detailed financial reporting figures, market research notes, and industry case studies provided in the allowed sources."
+  },
+  "metrics": {
+    "total_tool_calls": 6,
+    "steps_total": 5,
+    "steps_succeeded": 5,
+    "steps_failed": 0,
+    "steps_skipped": 0,
+    "sources_count": 10
+  }
+}

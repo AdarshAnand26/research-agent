@@ -1,0 +1,2 @@
+{"ts": "2026-12-01T05:14:02.018338+00:00", "run_id": "run_20261201_051402_81b229", "event": "run_start", "goal": "Competitive brief for Zomato", "simulate_failure": null, "cache_enabled": true}
+{"ts": "2026-12-01T05:15:02.232194+00:00", "run_id": "run_20261201_051402_81b229", "event": "run_failed", "stage": "planner", "error": "Gemini call failed after 5 attempt(s): 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"}

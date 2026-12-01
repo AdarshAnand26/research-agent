@@ -1,0 +1,336 @@
+{
+  "run_id": "run_20261201_122647_a1ec9e",
+  "generated_at": "2026-12-01T12:27:47.192386+00:00",
+  "goal": "Create a comprehensive competitive brief for Zepto, focusing on its market position, business model, and key competitors as of December 2026.",
+  "llm_model_used": "gemini-3.1-flash-lite",
+  "llm_models_used": [
+    "gemini-3.1-flash-lite"
+  ],
+  "llm_fallbacks": [],
+  "data_freshness": {
+    "reference_date": "2026-12-01",
+    "newest_source_date": "2026-12-01",
+    "newest_source_url": "https://www.financialexpress.com/about/zepto/",
+    "age_days": 0,
+    "is_stale": false,
+    "warning": null
+  },
+  "assumptions": [
+    "Zepto refers to the Indian quick-commerce company.",
+    "The user is interested in the current market landscape, including recent funding, operational scale, and primary competitors like Blinkit, Swiggy Instamart, and Zepto's own strategic pivots."
+  ],
+  "plan": {
+    "goal": "Create a comprehensive competitive brief for Zepto, focusing on its market position, business model, and key competitors as of December 2026.",
+    "assumptions": [
+      "Zepto refers to the Indian quick-commerce company.",
+      "The user is interested in the current market landscape, including recent funding, operational scale, and primary competitors like Blinkit, Swiggy Instamart, and Zepto's own strategic pivots."
+    ],
+    "steps": [
+      {
+        "id": 1,
+        "description": "Search for Zepto's current business model, recent funding, and any rebranding or name changes.",
+        "tool": "web_search",
+        "args": {
+          "query": "Zepto quick commerce business model latest news rebranding",
+          "max_results": 5
+        },
+        "depends_on": [],
+        "success_criteria": "Obtain at least 3 authoritative sources describing Zepto's current operations and corporate identity.",
+        "reasoning": "To establish a baseline understanding of the company's current status and verify if it has undergone any corporate restructuring."
+      },
+      {
+        "id": 2,
+        "description": "Search for Zepto's primary competitors and market share in the Indian quick-commerce sector.",
+        "tool": "web_search",
+        "args": {
+          "query": "Zepto competitors market share India quick commerce 2026",
+          "max_results": 5
+        },
+        "depends_on": [],
+        "success_criteria": "Identify at least 3 major competitors and recent market analysis reports.",
+        "reasoning": "To identify the competitive landscape and key players challenging Zepto."
+      },
+      {
+        "id": 3,
+        "description": "Fetch detailed information from a primary news source or company profile regarding Zepto's recent performance.",
+        "tool": "fetch_page",
+        "args": {
+          "url": "{{step_1.urls[0]}}"
+        },
+        "depends_on": [
+          1
+        ],
+        "success_criteria": "Successfully retrieve and parse the content of the primary source.",
+        "reasoning": "To get granular details on operational metrics or strategic shifts that search snippets might miss."
+      },
+      {
+        "id": 4,
+        "description": "Extract key performance indicators or financial figures from the fetched page.",
+        "tool": "extract_figures",
+        "args": {
+          "source_step": 3,
+          "targets": [
+            "latest_valuation",
+            "annual_revenue_run_rate"
+          ]
+        },
+        "depends_on": [
+          3
+        ],
+        "success_criteria": "Extract at least two numeric figures related to Zepto's financial health.",
+        "reasoning": "To prepare data for potential quantitative analysis of Zepto's growth."
+      },
+      {
+        "id": 5,
+        "description": "Synthesize all gathered information into a competitive brief.",
+        "tool": "llm_synthesize",
+        "args": {
+          "focus": "Zepto's competitive positioning, market strengths, weaknesses, and key threats from competitors like Blinkit and Swiggy Instamart."
+        },
+        "depends_on": [
+          1,
+          2,
+          4
+        ],
+        "success_criteria": "A structured brief covering company overview, competitive landscape, and strategic outlook.",
+        "reasoning": "To consolidate the research into a final, actionable competitive landscape report."
+      }
+    ]
+  },
+  "execution_summary": [
+    {
+      "step_id": 1,
+      "description": "Search for Zepto's current business model, recent funding, and any rebranding or name changes.",
+      "tool": "web_search",
+      "status": "succeeded",
+      "attempts": 2,
+      "duration_s": 8.422,
+      "what_happened": "5 search results (Zepto Business Model Explained: How Zept; Zepto latest News, Articles, Market Insi)",
+      "error": null
+    },
+    {
+      "step_id": 2,
+      "description": "Search for Zepto's primary competitors and market share in the Indian quick-commerce sector.",
+      "tool": "web_search",
+      "status": "succeeded",
+      "attempts": 1,
+      "duration_s": 4.265,
+      "what_happened": "5 search results (Quick Commerce Market Share India 2026 —; India Quick Commerce 2026: Blinkit, Zept)",
+      "error": null
+    },
+    {
+      "step_id": 3,
+      "description": "Fetch detailed information from a primary news source or company profile regarding Zepto's recent performance.",
+      "tool": "fetch_page",
+      "status": "succeeded",
+      "attempts": 2,
+      "duration_s": 2.61,
+      "what_happened": "Fetched 4003 chars from https://www.financialexpress.com/about/zepto/",
+      "error": null
+    },
+    {
+      "step_id": 4,
+      "description": "Extract key performance indicators or financial figures from the fetched page.",
+      "tool": "extract_figures",
+      "status": "succeeded",
+      "attempts": 2,
+      "duration_s": 36.0,
+      "what_happened": "Extracted 2 grounded figure(s): latest_valuation=7000000000.0, annual_revenue_run_rate=110000000.0",
+      "error": null
+    },
+    {
+      "step_id": 5,
+      "description": "Synthesize all gathered information into a competitive brief.",
+      "tool": "llm_synthesize",
+      "status": "succeeded",
+      "attempts": 1,
+      "duration_s": 4.5,
+      "what_happened": "Synthesized grounded competitive-landscape brief",
+      "error": null
+    }
+  ],
+  "key_findings": {
+    "overview": "As of December 2026, Zepto is a major player in India's competitive quick-commerce sector, currently focusing on path-to-profitability strategies including cost-cutting and increasing average order values to reach break-even by March 2027. The company is actively preparing for an IPO, having recently adjusted its valuation expectations to approximately $3 billion.",
+    "competitors": [
+      {
+        "name": "Blinkit",
+        "positioning": "Market leader in the Indian quick-commerce sector.",
+        "strengths": [
+          "Significant market share lead (46%)",
+          "High order volume lead of 3 million orders",
+          "Strong infrastructure and capital expenditure focus"
+        ],
+        "weaknesses": [
+          "Challenges in maintaining consistent quality for premium fresh produce"
+        ],
+        "citations": [
+          "https://swcybernetics.in/reports/quick-commerce-market-share-india-2026",
+          "https://bharatbusinessindex.com/blog/indias-quick-commerce-war-2026-blinkit-46-zepto-instamart-battle-amazon-flipkart-enter-the-95500-crore-fight-explained",
+          "https://www.financialexpress.com/about/zepto/"
+        ]
+      },
+      {
+        "name": "Swiggy Instamart",
+        "positioning": "Major quick-commerce competitor with significant market penetration.",
+        "strengths": [
+          "Strong market share (22-24%)",
+          "Integrated ecosystem advantage"
+        ],
+        "weaknesses": [
+          "Intense competition from new entrants like Amazon Now and Flipkart Minutes"
+        ],
+        "citations": [
+          "https://swcybernetics.in/reports/quick-commerce-market-share-india-2026",
+          "https://bharatbusinessindex.com/blog/indias-quick-commerce-war-2026-blinkit-46-zepto-instamart-battle-amazon-flipkart-enter-the-95500-crore-fight-explained"
+        ]
+      }
+    ],
+    "market_signals": [
+      {
+        "signal": "Shift toward profitability: Zepto has narrowed EBITDA losses to 7% of revenue and raised free delivery thresholds to Rs 199-299.",
+        "citations": [
+          "https://www.financialexpress.com/about/zepto/"
+        ]
+      },
+      {
+        "signal": "Expansion into premium segments: Zepto launched 'Select' to offer gourmet and high-value products to improve unit economics.",
+        "citations": [
+          "https://www.financialexpress.com/about/zepto/"
+        ]
+      },
+      {
+        "signal": "Increased competitive intensity: Amazon Now and Flipkart Minutes have entered the market with 500+ dark stores each.",
+        "citations": [
+          "https://bharatbusinessindex.com/blog/indias-quick-commerce-war-2026-blinkit-46-zepto-instamart-battle-amazon-flipkart-enter-the-95500-crore-fight-explained"
+        ]
+      }
+    ],
+    "strategic_takeaways": [
+      {
+        "takeaway": "Zepto's immediate priority is achieving break-even by March 2027 to facilitate a successful IPO, moving away from aggressive cash-burning growth strategies.",
+        "citations": [
+          "https://www.financialexpress.com/about/zepto/"
+        ]
+      },
+      {
+        "takeaway": "Operational excellence and regulatory compliance are critical, as evidenced by recent warehouse closures due to hygiene and labeling issues.",
+        "citations": [
+          "https://www.financialexpress.com/about/zepto/"
+        ]
+      }
+    ]
+  },
+  "sources": [
+    {
+      "url": "https://www.growthjockey.com/blogs/zepto-business-model",
+      "title": "Zepto Business Model Explained: How Zepto Makes Money",
+      "snippet": "Feb 25, 2026 · Explore Zepto's 2026 business model, revenue streams, and IPO plans. Learn how dark stores and AI drive its 10-minute delivery in this complete quick commerce study.",
+      "step_id": "1"
+    },
+    {
+      "url": "https://www.franchiseindia.com/insights/en/tag/zepto",
+      "title": "Zepto latest News, Articles, Market Insights & Expert ...",
+      "snippet": "Nov 20, 2026 · Stay updated with the latest Zepto news, articles, and market insights. Read expert analysis, industry reports, and business trends on FranchiseIndia.com. Explore top stories and key updates in Zepto industry today.",
+      "step_id": "1"
+    },
+    {
+      "url": "https://iide.co/blog/zepto-business-model/",
+      "title": "Zepto Business Model in 2026: Strategy, Revenue & Growth ...Zepto News: Zepto Latest News, Zepto Today news, Zepto ...Zepto Case Study: How Quick Commerce Became a Big BetZepto : Latest News Headlines, Videos and Photo Galleries on ...Zepto Case Study 2026 - Business Model & Revenue",
+      "snippet": "Dec 10, 2025 · Explore Zepto’s business model and discover how its rapid delivery services, supply chain strategy, and innovation drive success in 2026. Oct 21, 2026 · Zepto News: Check here latest news and updates about Zepto in India. Read top headlines and breaking news today in India about Zepto on financialexpress.com. Jul 3, 2026 · Detailed Zepto case study covering problem, objective, research, approach, execution model, findings, challenges, and learnings behind India’s quick commerce revolution. Jul 23, 2026 · Zepto - Read all the latest news headline updates on Zepto. Get all the Zepto breaking news updates, videos, photostories and more at Business Standard. Apr 21, 2025 · Explore Zepto's business model, revenue, valuation, funding, competitors, and growth strategy. Read the complete Zepto case study for 2026.",
+      "step_id": "1"
+    },
+    {
+      "url": "https://www.financialexpress.com/about/zepto/",
+      "title": "Zepto News: Zepto Latest News, Zepto Today news, Zepto ...",
+      "snippet": "Oct 21, 2026 · Zepto News: Check here latest news and updates about Zepto in India. Read top headlines and breaking news today in India about Zepto on financialexpress.com.",
+      "step_id": "1"
+    },
+    {
+      "url": "https://www.jobaaj.com/blog/zepto-case-study-how-quick-commerce-became-a-big-bet",
+      "title": "Zepto Case Study: How Quick Commerce Became a Big Bet",
+      "snippet": "Jul 3, 2026 · Detailed Zepto case study covering problem, objective, research, approach, execution model, findings, challenges, and learnings behind India’s quick commerce revolution.",
+      "step_id": "1"
+    },
+    {
+      "url": "https://swcybernetics.in/reports/quick-commerce-market-share-india-2026",
+      "title": "Quick Commerce Market Share India 2026 — Blinkit vs Zepto vs",
+      "snippet": "Apr 30, 2026 · Quick commerce market share India 2026: Blinkit 46%, Zepto 29%, Swiggy Instamart 22%. City-wise penetration, category mix, GMV growth and dark-store data.",
+      "step_id": "2"
+    },
+    {
+      "url": "https://digitalinasia.com/india-quick-commerce-blinkit-zepto-instamart/",
+      "title": "India Quick Commerce 2026: Blinkit, Zepto, Instamart",
+      "snippet": "Jun 24, 2026 · India's quick-commerce GMV doubled to ~₹11,000 crore a month in 2026, led by Blinkit. The market-share split, the dark-store war, and why it works in India.",
+      "step_id": "2"
+    },
+    {
+      "url": "https://maliktimes.in/blinkit-zepto-instamart-quick-commerce-2026/",
+      "title": "Blinkit vs Zepto vs Instamart: Who's Winning In 2026?",
+      "snippet": "Jul 26, 2026 · A data-driven look at India's quick commerce Blinkit vs Zepto vs Instamart in 2026 — market share, profitability, dark stores, and who's actually pulling ahead.",
+      "step_id": "2"
+    },
+    {
+      "url": "https://swcybernetics.in/reports/state-of-q-commerce-2026",
+      "title": "State of Q-commerce India 2026 — Blinkit, Zepto, Instamart",
+      "snippet": "Apr 30, 2026 · Free 2026 study on India quick commerce: Blinkit/Zepto/Instamart market share, commission evolution, dark store counts, and seller economics.",
+      "step_id": "2"
+    },
+    {
+      "url": "https://bharatbusinessindex.com/blog/indias-quick-commerce-war-2026-blinkit-46-zepto-instamart-battle-amazon-flipkart-enter-the-95500-crore-fight-explained",
+      "title": "India's Quick Commerce War 2026: Blinkit 46%, Zepto ...",
+      "snippet": "Jul 2, 2026 · India's quick commerce market hit ₹95,500 crore ($11.5B) in 2025, growing 75% a year. Blinkit leads with 46%, Swiggy Instamart 24%, Zepto 22%. Now Amazon Now and Flipkart Minutes have entered with 500+ dark stores each. Here's the complete breakdown of the 6-way war, who's winning, who's burning cash, and whether 10-minute delivery can ever be profitable.",
+      "step_id": "2"
+    }
+  ],
+  "failures_and_recoveries": [
+    {
+      "step_id": 1,
+      "tool": "web_search",
+      "final_status": "succeeded",
+      "attempts": 2,
+      "recoveries": [
+        "Succeeded on retry 1 after transient failure."
+      ],
+      "error": null
+    },
+    {
+      "step_id": 3,
+      "tool": "fetch_page",
+      "final_status": "succeeded",
+      "attempts": 2,
+      "recoveries": [
+        "Succeeded on retry 1 after transient failure."
+      ],
+      "error": null
+    },
+    {
+      "step_id": 4,
+      "tool": "extract_figures",
+      "final_status": "succeeded",
+      "attempts": 2,
+      "recoveries": [
+        "Recovered extraction from ranked source https://www.growthjockey.com/blogs/zepto-business-model (general web source)"
+      ],
+      "error": null
+    }
+  ],
+  "limitations": [
+    "Market share data varies slightly between sources (22% vs 29% for Zepto), likely due to different measurement methodologies in the 2026 reports.",
+    "Specific financial figures like the $7 billion valuation mentioned in tool outputs appear to be historical or aspirational compared to the $3 billion valuation target cited in late 2026 news."
+  ],
+  "confidence_note": {
+    "level": "high",
+    "rationale": "The brief is synthesized from multiple 2026 industry reports and direct news coverage from The Financial Express, providing a consistent picture of Zepto's current strategic pivot and market standing."
+  },
+  "metrics": {
+    "total_tool_calls": 6,
+    "llm_calls": 5,
+    "llm_cache_hits": 0,
+    "llm_call_budget": 15,
+    "steps_total": 5,
+    "steps_succeeded": 5,
+    "steps_failed": 0,
+    "steps_skipped": 0,
+    "sources_count": 10
+  }
+}

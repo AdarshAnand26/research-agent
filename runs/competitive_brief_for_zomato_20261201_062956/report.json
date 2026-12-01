@@ -1,0 +1,320 @@
+{
+  "run_id": "run_20261201_062956_9798d7",
+  "generated_at": "2026-12-01T06:31:21.649851+00:00",
+  "goal": "Create a comprehensive competitive brief for Zomato, focusing on its market positioning, key competitors in the Indian food delivery and quick-commerce space, and recent financial performance.",
+  "llm_model_used": "gemini-3.1-flash-lite",
+  "llm_models_used": [
+    "gemini-3.1-flash-lite"
+  ],
+  "llm_fallbacks": [
+    {
+      "ts": "2026-12-01T06:30:17.605373+00:00",
+      "from_model": "gemini-3.8-flash",
+      "to_model": "gemini-3.1-flash-lite",
+      "reason": "429 persisted"
+    }
+  ],
+  "assumptions": [
+    "The focus is primarily on the Indian market where Zomato operates.",
+    "Key competitors include Swiggy and potentially Blinkit (owned by Zomato) vs Zepto/Instamart.",
+    "Recent financial data refers to the most recent quarterly or annual reports available publicly."
+  ],
+  "plan": {
+    "goal": "Create a comprehensive competitive brief for Zomato, focusing on its market positioning, key competitors in the Indian food delivery and quick-commerce space, and recent financial performance.",
+    "assumptions": [
+      "The focus is primarily on the Indian market where Zomato operates.",
+      "Key competitors include Swiggy and potentially Blinkit (owned by Zomato) vs Zepto/Instamart.",
+      "Recent financial data refers to the most recent quarterly or annual reports available publicly."
+    ],
+    "steps": [
+      {
+        "id": 1,
+        "description": "Search for Zomato's current market positioning, business model, and primary competitors.",
+        "tool": "web_search",
+        "args": {
+          "query": "Zomato market positioning and primary competitors 2024 2025",
+          "max_results": 5
+        },
+        "depends_on": [],
+        "success_criteria": "At least 3 authoritative sources identifying Swiggy, Zepto, and Blinkit as key market players.",
+        "reasoning": "To establish the baseline competitive landscape and identify the main rivals in food delivery and quick commerce."
+      },
+      {
+        "id": 2,
+        "description": "Search for Zomato's latest financial performance metrics and growth indicators.",
+        "tool": "web_search",
+        "args": {
+          "query": "Zomato latest quarterly financial results revenue growth 2024",
+          "max_results": 5
+        },
+        "depends_on": [],
+        "success_criteria": "Obtain specific revenue or growth percentage figures from recent financial reports.",
+        "reasoning": "To gather quantitative data on revenue, profitability, and growth trends for the competitive brief."
+      },
+      {
+        "id": 3,
+        "description": "Fetch detailed information from Zomato's investor relations or a major financial news analysis page.",
+        "tool": "fetch_page",
+        "args": {
+          "url": "{{step_2.urls[0]}}"
+        },
+        "depends_on": [
+          2
+        ],
+        "success_criteria": "Successfully extract text containing specific financial figures or strategic commentary.",
+        "reasoning": "To get granular details on strategy and operational metrics that search snippets might miss."
+      },
+      {
+        "id": 4,
+        "description": "Calculate the year-over-year growth rate based on extracted financial data.",
+        "tool": "calculate",
+        "args": {
+          "expression": "(12114 - 7079) / 7079 * 100"
+        },
+        "depends_on": [
+          3
+        ],
+        "success_criteria": "A valid percentage result representing growth.",
+        "reasoning": "To provide a concrete metric for Zomato's performance trajectory."
+      },
+      {
+        "id": 5,
+        "description": "Synthesize all gathered information into a competitive brief.",
+        "tool": "llm_synthesize",
+        "args": {
+          "focus": "Zomato's competitive advantage, market share dynamics against Swiggy/Zepto, and financial health."
+        },
+        "depends_on": [
+          1,
+          3,
+          4
+        ],
+        "success_criteria": "A structured brief covering market positioning, competitor analysis, and financial performance.",
+        "reasoning": "To consolidate the research into a final, actionable competitive landscape document."
+      }
+    ]
+  },
+  "execution_summary": [
+    {
+      "step_id": 1,
+      "description": "Search for Zomato's current market positioning, business model, and primary competitors.",
+      "tool": "web_search",
+      "status": "succeeded",
+      "attempts": 2,
+      "duration_s": 10.297,
+      "what_happened": "5 search results (Zomato Competitive Landscape 2025: 2 Riv; Zomato Marketing Strategy 2025: Growth, )",
+      "error": null
+    },
+    {
+      "step_id": 2,
+      "description": "Search for Zomato's latest financial performance metrics and growth indicators.",
+      "tool": "web_search",
+      "status": "succeeded",
+      "attempts": 2,
+      "duration_s": 12.766,
+      "what_happened": "5 search results (HeadlineResultsforQ4FY24 zomato Shareho ; Financial Reports & Presentations | Eter)",
+      "error": null
+    },
+    {
+      "step_id": 3,
+      "description": "Fetch detailed information from Zomato's investor relations or a major financial news analysis page.",
+      "tool": "fetch_page",
+      "status": "succeeded",
+      "attempts": 2,
+      "duration_s": 22.078,
+      "what_happened": "Fetched 4003 chars from https://economictimes.indiatimes.com/markets/stocks/earnings/zomato-q4-results-firm-posts-profit-of-rs-175-crore-vs-loss-yoy-but-misses-estimates/articleshow/110081400.cms",
+      "error": null
+    },
+    {
+      "step_id": 4,
+      "description": "Calculate the year-over-year growth rate based on extracted financial data.",
+      "tool": "calculate",
+      "status": "succeeded",
+      "attempts": 1,
+      "duration_s": 0.0,
+      "what_happened": "(12114 - 7079) / 7079 * 100 = 71.125865",
+      "error": null
+    },
+    {
+      "step_id": 5,
+      "description": "Synthesize all gathered information into a competitive brief.",
+      "tool": "llm_synthesize",
+      "status": "succeeded",
+      "attempts": 1,
+      "duration_s": 13.032,
+      "what_happened": "Synthesized grounded competitive-landscape brief",
+      "error": null
+    }
+  ],
+  "key_findings": {
+    "overview": "Zomato has successfully transitioned from a growth-led model to a profitability-centric operation, reporting a consolidated net profit of Rs 175 crore in Q4 FY24 compared to a loss in the previous year. The company maintains a strong market position in the Indian food delivery duopoly while aggressively expanding into quick commerce via Blinkit and B2B services through Hyperpure.",
+    "competitors": [
+      {
+        "name": "Swiggy",
+        "positioning": "Primary competitor in the Indian food delivery duopoly.",
+        "strengths": [
+          "Established market presence",
+          "Strong brand recognition in food delivery"
+        ],
+        "weaknesses": [
+          "Intense competition from Zomato's diversified ecosystem"
+        ],
+        "citations": [
+          "https://balancedscorecardexamples.com/blogs/company-brand-position/zomato"
+        ]
+      },
+      {
+        "name": "Zepto",
+        "positioning": "Direct competitor in the quick-commerce segment.",
+        "strengths": [
+          "Rapid growth in the quick-commerce space"
+        ],
+        "weaknesses": [
+          "Competing against Zomato's integrated Blinkit model"
+        ],
+        "citations": [
+          "https://balancedscorecardexamples.com/blogs/company-brand-position/zomato"
+        ]
+      }
+    ],
+    "market_signals": [
+      {
+        "signal": "Zomato's quick commerce arm, Blinkit, achieved adjusted EBITDA positivity in March 2024.",
+        "citations": [
+          "https://b.zmtcdn.com/investor-relations/0e1eb7b3c7f325577ebe923e63014279_1722667059.pdf",
+          "https://economictimes.indiatimes.com/markets/stocks/earnings/zomato-q4-results-firm-posts-profit-of-rs-175-crore-vs-loss-yoy-but-misses-estimates/articleshow/110081400.cms"
+        ]
+      },
+      {
+        "signal": "Strategic diversification into grocery, financial services, and AI-driven personalization to sustain growth.",
+        "citations": [
+          "https://mastersunion.org/blog/zomatos-strategic-shift-in-2025-what-it-means-for-indias-food-delivery-market"
+        ]
+      }
+    ],
+    "strategic_takeaways": [
+      {
+        "takeaway": "Zomato is prioritizing profitability over pure growth, as evidenced by its shift in operational focus and positive EBITDA milestones.",
+        "citations": [
+          "https://journals.sagepub.com/doi/full/10.1177/20438869251363993",
+          "https://economictimes.indiatimes.com/markets/stocks/earnings/zomato-q4-results-firm-posts-profit-of-rs-175-crore-vs-loss-yoy-but-misses-estimates/articleshow/110081400.cms"
+        ]
+      },
+      {
+        "takeaway": "The company's ecosystem approach—leveraging Food Delivery, Blinkit, and Hyperpure—serves as a key competitive moat against specialized rivals.",
+        "citations": [
+          "https://pestel-analysis.com/blogs/growth-strategy/zomato"
+        ]
+      }
+    ]
+  },
+  "sources": [
+    {
+      "url": "https://balancedscorecardexamples.com/blogs/company-brand-position/zomato",
+      "title": "Zomato Competitive Landscape 2025: 2 Rivals, 3 Moats",
+      "snippet": "Sep 1, 2026 · Zomato's 2025 brand faces Swiggy, Zepto, and ONDC after FY24 revenue hit ₹12,114 crore and profit ₹351 crore; food delivery stays a duopoly.",
+      "step_id": "1"
+    },
+    {
+      "url": "https://mastersunion.org/blog/zomatos-strategic-shift-in-2025-what-it-means-for-indias-food-delivery-market",
+      "title": "Zomato Marketing Strategy 2025: Growth, Market & Insights",
+      "snippet": "Feb 27, 2025 · What is Zomato’s marketing strategy in 2025? Zomato’s strategy focuses on diversification into grocery and financial services, AI-driven personalization, and sustainable operations to strengthen its market presence.",
+      "step_id": "1"
+    },
+    {
+      "url": "https://journals.sagepub.com/doi/full/10.1177/20438869251363993",
+      "title": "Network effects under strain: Zomato’s platform model and the ...",
+      "snippet": "Jul 27, 2025 · This case study explores Zomato’s strategic pivot in 2025 from growth-led expansion to profitability-centric operations, a shift that sparked resistance from tw...",
+      "step_id": "1"
+    },
+    {
+      "url": "https://www.slideshare.net/slideshow/zomato-business-strategy-growth-and-market-positioning-analysis/289348224",
+      "title": "Zomato Business Strategy, Growth, and Market Positioning ...",
+      "snippet": "An overview of Zomato's founding, business model, competitive landscape, fundraising, marketing strategies, and unique features driving its growth in the Indian food delivery market. - Download as a PDF or view online for free",
+      "step_id": "1"
+    },
+    {
+      "url": "https://pestel-analysis.com/blogs/growth-strategy/zomato",
+      "title": "Zomato Growth Strategy 2025: 4 Bets, 3 Risks, 2 Brands ...",
+      "snippet": "Jul 22, 2026 · Zomato's 2025 outlook rests on Blinkit, District and Hyperpure after the 2022 Blinkit deal, FY24 revenue of ₹12,114 crore and profit of ₹351 crore.",
+      "step_id": "1"
+    },
+    {
+      "url": "https://b.zmtcdn.com/investor-relations/0e1eb7b3c7f325577ebe923e63014279_1722667059.pdf",
+      "title": "HeadlineResultsforQ4FY24 zomato Shareho - b.zmtcdn.com",
+      "snippet": "Headline Results for Q4FY24 (Quarter ending March 31, 2024) Milestone alert Quick commerce (Blinkit) business turned Adjusted EBITDA positive in the month of March 2024.",
+      "step_id": "2"
+    },
+    {
+      "url": "https://www.eternal.com/investor-relations/results/",
+      "title": "Financial Reports & Presentations | Eternal - Zomato",
+      "snippet": "The Investor Relations page contains information about Eternal's business for stockholders, potential investors, and financial analysts",
+      "step_id": "2"
+    },
+    {
+      "url": "https://b.zmtcdn.com/investor-relations/8ac3313b04de902556bb3d0d2c170dae_1707385713.pdf",
+      "title": "HeadlineResultsforQ3FY24 zomato Shareho - b.zmtcdn.com",
+      "snippet": "1 The statement of standalone unaudited financial results for the quarter and nine months ended December 31, 2023 (\"Financial Results\") have been reviewed by the Audit Committee and approved by the Board of Directors at their respective meetings held on February 8, 2024.",
+      "step_id": "2"
+    },
+    {
+      "url": "https://economictimes.indiatimes.com/markets/stocks/earnings/zomato-q4-results-firm-posts-profit-of-rs-175-crore-vs-loss-yoy-but-misses-estimates/articleshow/110081400.cms",
+      "title": "Zomato Q4 Results: Firm posts profit of Rs 175 crore vs loss ...",
+      "snippet": "May 13, 2024 · Zomato Q4 Results: Zomato reported a net profit of Rs 175 crore for the quarter ending March 31, 2024, compared to a loss of Rs 188 crore in the previous year period, with operations revenue increasing by 73%.",
+      "step_id": "2"
+    },
+    {
+      "url": "https://www.statista.com/statistics/1310284/india-zomato-quarterly-revenue-food-delivery/",
+      "title": "Zomato: quarterly food delivery revenue 2024 | Statista",
+      "snippet": "In the last quarter of the financial year 2024, food deliveries at Zomato accounted for **** billion rupees, higher than in previous quarters. Apart from food delivery, Zomato's revenues came from ...",
+      "step_id": "2"
+    }
+  ],
+  "failures_and_recoveries": [
+    {
+      "step_id": 1,
+      "tool": "web_search",
+      "final_status": "succeeded",
+      "attempts": 2,
+      "recoveries": [
+        "Succeeded on retry 1 after transient failure."
+      ],
+      "error": null
+    },
+    {
+      "step_id": 2,
+      "tool": "web_search",
+      "final_status": "succeeded",
+      "attempts": 2,
+      "recoveries": [
+        "Succeeded on retry 1 after transient failure."
+      ],
+      "error": null
+    },
+    {
+      "step_id": 3,
+      "tool": "fetch_page",
+      "final_status": "succeeded",
+      "attempts": 2,
+      "recoveries": [
+        "Recovered via LLM argument reformulation: {\"url\": \"https://economictimes.indiatimes.com/markets/stocks/earnings/zomato-q4-results-firm-posts-profit-of-rs-175-crore-vs-loss-yoy-but-misses-estimates/articleshow/110081400.cms\"}"
+      ],
+      "error": null
+    }
+  ],
+  "limitations": [
+    "Financial data is primarily based on FY24 reports; real-time market share percentages are not explicitly provided in the source material."
+  ],
+  "confidence_note": {
+    "level": "high",
+    "rationale": "The brief is grounded in official investor relations documents and reputable financial news reporting regarding Zomato's FY24 performance."
+  },
+  "metrics": {
+    "total_tool_calls": 7,
+    "steps_total": 5,
+    "steps_succeeded": 5,
+    "steps_failed": 0,
+    "steps_skipped": 0,
+    "sources_count": 10
+  }
+}
