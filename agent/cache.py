@@ -1,4 +1,4 @@
-"""Simple on-disk JSON cache for search/fetch/LLM outputs and daily model quota state."""
+"""On-disk JSON cache for search/fetch/LLM outputs and daily model quota state."""
 
 from __future__ import annotations
 
@@ -8,8 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-
-DEFAULT_CACHE_DIR = Path(".cache")
+from agent.config import DEFAULT_CACHE_DIR, DEFAULT_CACHE_TTL_S, MIN_QUOTA_COOLDOWN_S
 
 
 class DiskCache:
@@ -18,14 +17,14 @@ class DiskCache:
     def __init__(
         self,
         cache_dir: str | Path = DEFAULT_CACHE_DIR,
-        ttl_seconds: int = 86400,
+        ttl_seconds: int = DEFAULT_CACHE_TTL_S,
         enabled: bool = True,
     ) -> None:
         self.cache_dir = Path(cache_dir)
         self.ttl_seconds = ttl_seconds
         self.enabled = enabled
 
-    def _key_path(self, namespace: str, payload: dict[str, Any]) -> Path:
+    def _key_path(self, namespace, payload):
         raw = json.dumps({"ns": namespace, "args": payload}, sort_keys=True, ensure_ascii=False)
         digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
         return self.cache_dir / namespace / f"{digest}.json"
@@ -66,7 +65,7 @@ def get_quota_file_path(cache_dir: str | Path | None = None) -> Path:
 
 
 def load_exhausted_models(quota_file: str | Path | None = None) -> dict[str, dict[str, Any]]:
-    """Load non-expired daily-quota-exhausted models from disk, pruning expired ones."""
+    """Load active daily-quota cooldowns from disk, pruning expired entries."""
     path = Path(quota_file) if quota_file is not None else get_quota_file_path()
     if not path.exists():
         return {}
@@ -84,22 +83,26 @@ def load_exhausted_models(quota_file: str | Path | None = None) -> dict[str, dic
         if not isinstance(entry, dict):
             changed = True
             continue
-        expires_at = float(entry.get("expires_at", 0))
-        if expires_at > now:
+        if float(entry.get("expires_at", 0)) > now:
             active[model_name] = entry
         else:
             changed = True
 
     if changed:
-        try:
-            if active:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(json.dumps(active, ensure_ascii=False, indent=2), encoding="utf-8")
-            else:
-                path.unlink(missing_ok=True)
-        except OSError:
-            pass
+        _persist_quota_map(path, active)
     return active
+
+
+def _persist_quota_map(path, active):
+    try:
+        if active:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(active, ensure_ascii=False, indent=2), encoding="utf-8")
+        else:
+            path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
 
 def mark_model_daily_exhausted(
     model_name: str,
@@ -110,17 +113,12 @@ def mark_model_daily_exhausted(
     """Persist a model's daily-quota cooldown until its retryDelay expires."""
     path = Path(quota_file) if quota_file is not None else get_quota_file_path()
     current = load_exhausted_models(path)
-    expires_at = time.time() + max(60.0, float(retry_delay_s))
     current[model_name] = {
-        "expires_at": expires_at,
+        "expires_at": time.time() + max(MIN_QUOTA_COOLDOWN_S, float(retry_delay_s)),
         "retry_delay_s": float(retry_delay_s),
         "reason": reason,
     }
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(current, ensure_ascii=False, indent=2), encoding="utf-8")
-    except OSError:
-        pass
+    _persist_quota_map(path, current)
 
 
 _global_cache = DiskCache(enabled=True)

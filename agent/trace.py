@@ -13,20 +13,19 @@ from typing import Any
 
 from agent.models import Plan, StepRecord
 
-
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 
-def _strip_ansi(text: str) -> str:
+def _strip_ansi(text):
     return _ANSI_RE.sub("", text)
 
 
-def _supports_color() -> bool:
+def _supports_color():
     return hasattr(sys.stdout, "isatty") and sys.stdout.isatty()
 
 
 class RunTracer:
-    """Manages console output, transcript.txt, trace.jsonl, and Python structured logging."""
+    """Manages console output, transcript.txt, trace.jsonl, and structured logging."""
 
     def __init__(
         self,
@@ -44,14 +43,11 @@ class RunTracer:
 
         self.trace_path = self.out_dir / "trace.jsonl"
         self.transcript_path = self.out_dir / "transcript.txt"
-
-        # Reset output files for a fresh run
         self.trace_path.write_text("", encoding="utf-8")
         self.transcript_path.write_text("", encoding="utf-8")
-
         self.logger = self._configure_logger()
 
-    def _configure_logger(self) -> logging.Logger:
+    def _configure_logger(self):
         logger = logging.getLogger(f"research_agent.{self.run_id}")
         logger.setLevel(logging.DEBUG if self.verbose else logging.INFO)
         logger.propagate = False
@@ -66,7 +62,7 @@ class RunTracer:
             logger.addHandler(handler)
         return logger
 
-    def _color(self, text: str, code: str) -> str:
+    def _color(self, text, code):
         if not self.use_color:
             return text
         return f"\x1b[{code}m{text}\x1b[0m"
@@ -135,15 +131,12 @@ class RunTracer:
 
     def log_step_start(self, step_id: int, tool: str, args: dict[str, Any], description: str) -> None:
         """Log step start."""
-        self.emit(
-            self._color(f"STEP {step_id}", "1;35")
-            + f" ({tool}) | {description}"
-        )
+        self.emit(self._color(f"STEP {step_id}", "1;35") + f" ({tool}) | {description}")
         self.emit(f"  -> args: {json.dumps(args, ensure_ascii=False)}")
         self.event("step_start", step_id=step_id, tool=tool, args=args, description=description)
 
     def log_recovery(self, step_id: int, stage: str, detail: str) -> None:
-        """Log retry / reformulation / fallback attempt."""
+        """Log retry, reformulation, or fallback attempt."""
         self.emit(self._color(f"  [RETRY/RECOVER] ({stage}) {detail}", "33"))
         self.event("recovery_attempt", step_id=step_id, stage=stage, detail=detail)
 

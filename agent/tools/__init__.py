@@ -1,14 +1,15 @@
-"""Tool registry, schemas for the planner, and safe tool dispatcher."""
+"""Tool registry, planner schemas, and safe tool dispatcher."""
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
+from agent.config import DEFAULT_FETCH_MAX_CHARS, DEFAULT_SEARCH_MAX_RESULTS
 from agent.tools.base import fail
 from agent.tools.calculator import calculate
 from agent.tools.fetch import fetch_page
 from agent.tools.search import web_search
-
 
 ToolFn = Callable[..., dict[str, Any]]
 
@@ -25,7 +26,7 @@ TOOLS: dict[str, dict[str, Any]] = {
             "max_results": {
                 "type": "integer",
                 "required": False,
-                "default": 5,
+                "default": DEFAULT_SEARCH_MAX_RESULTS,
                 "description": "Number of search results (1-15)",
             },
         },
@@ -43,7 +44,7 @@ TOOLS: dict[str, dict[str, Any]] = {
             "max_chars": {
                 "type": "integer",
                 "required": False,
-                "default": 4000,
+                "default": DEFAULT_FETCH_MAX_CHARS,
                 "description": "Maximum characters of cleaned text to return",
             },
         },
@@ -72,7 +73,7 @@ PLANNER_ALLOWED_TOOLS: frozenset[str] = frozenset([*TOOLS.keys(), "extract_figur
 
 
 def get_tool_descriptions() -> str:
-    """Format registered tools and schemas into a clear prompt block for the planner."""
+    """Format registered tools and schemas for the planner prompt."""
     lines: list[str] = []
     for name, meta in TOOLS.items():
         args_parts = []
@@ -99,26 +100,20 @@ def get_tool_descriptions() -> str:
 
 
 def call_tool(name: str, args: dict[str, Any] | None = None, **extra_kwargs: Any) -> dict[str, Any]:
-    """Safely invoke a registered tool by name and return a uniform result dict."""
+    """Invoke a registered tool safely and return a uniform result dict."""
     if name not in TOOLS:
         return fail(f"Unknown tool: '{name}'", retryable=False)
 
     tool_meta = TOOLS[name]
-    fn: ToolFn = tool_meta["fn"]
     allowed_keys = set(tool_meta["args_schema"].keys())
-    call_kwargs: dict[str, Any] = {}
-    if isinstance(args, dict):
-        for k, v in args.items():
-            if k in allowed_keys:
-                call_kwargs[k] = v
+    call_kwargs = {k: v for k, v in (args or {}).items() if k in allowed_keys} if isinstance(args, dict) else {}
     call_kwargs.update(extra_kwargs)
 
-    # Check required parameters before invocation
     for arg_name, spec in tool_meta["args_schema"].items():
         if spec.get("required") and arg_name not in call_kwargs:
             return fail(f"Missing required argument '{arg_name}' for tool '{name}'", retryable=False)
 
     try:
-        return fn(**call_kwargs)
+        return tool_meta["fn"](**call_kwargs)
     except Exception as exc:
         return fail(f"Tool '{name}' failed unexpectedly: {type(exc).__name__}: {exc}", retryable=False)

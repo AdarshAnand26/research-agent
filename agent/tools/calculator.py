@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import ast
 import operator
-from typing import Any, Callable
+from typing import Any
 
+from agent.config import MAX_ABS_EXPONENT, MAX_EXPR_LENGTH
 from agent.tools.base import fail, ok, trigger_simulated_failure_if_armed
 
-
-_BINARY_OPS: dict[type[ast.operator], Callable[[float | int, float | int], float | int]] = {
+_BINARY_OPS = {
     ast.Add: operator.add,
     ast.Sub: operator.sub,
     ast.Mult: operator.mul,
@@ -19,22 +19,18 @@ _BINARY_OPS: dict[type[ast.operator], Callable[[float | int, float | int], float
     ast.Pow: operator.pow,
 }
 
-_UNARY_OPS: dict[type[ast.unaryop], Callable[[float | int], float | int]] = {
+_UNARY_OPS = {
     ast.UAdd: operator.pos,
     ast.USub: operator.neg,
 }
 
-MAX_ABS_EXPONENT = 1000
-MAX_EXPR_LENGTH = 500
 
-
-def _eval_ast(node: ast.AST) -> int | float:
-    """Recursively evaluate a strictly whitelisted arithmetic AST node."""
+def _eval_ast(node):
     if isinstance(node, ast.Expression):
         return _eval_ast(node.body)
 
     if isinstance(node, ast.Constant):
-        # Note: bool is a subclass of int in Python; explicitly reject booleans.
+        # bool subclasses int in Python; reject booleans explicitly.
         if isinstance(node.value, bool) or not isinstance(node.value, (int, float)):
             raise ValueError(f"Unsupported literal type: {type(node.value).__name__}")
         return node.value
@@ -59,14 +55,7 @@ def _eval_ast(node: ast.AST) -> int | float:
 
 
 def calculate(expression: str) -> dict[str, Any]:
-    """Evaluate a pure arithmetic expression safely using Python's ast module.
-
-    Args:
-        expression: Arithmetic expression, e.g. "(1250 - 900) / 900 * 100".
-
-    Returns:
-        Uniform tool result dict with {expression, result}.
-    """
+    """Evaluate a pure arithmetic expression safely using Python's ast module."""
     try:
         trigger_simulated_failure_if_armed("calculate")
 
@@ -77,8 +66,7 @@ def calculate(expression: str) -> dict[str, Any]:
         if len(expr) > MAX_EXPR_LENGTH:
             return fail(f"Expression exceeds maximum length ({MAX_EXPR_LENGTH}).", retryable=False)
 
-        tree = ast.parse(expr, mode="eval")
-        value = _eval_ast(tree)
+        value = _eval_ast(ast.parse(expr, mode="eval"))
         if isinstance(value, float):
             value = round(value, 6)
         return ok({"expression": expr, "result": value})

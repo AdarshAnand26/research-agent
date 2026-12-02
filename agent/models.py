@@ -1,4 +1,4 @@
-"""Typed dataclass models (pydantic-free) for plans, steps, results, and execution records."""
+"""Typed dataclass models (pydantic-free) for plans, steps, results, and records."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Any
 
 @dataclass
 class Step:
-    """A single planned action in the agent's execution plan."""
+    """Single planned action in an execution plan."""
 
     id: int
     description: str
@@ -23,7 +23,7 @@ class Step:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, raw: dict[str, Any]) -> "Step":
+    def from_dict(cls, raw: dict[str, Any]) -> Step:
         """Construct a Step from a parsed JSON dictionary."""
         return cls(
             id=int(raw["id"]),
@@ -53,7 +53,7 @@ class Plan:
         }
 
     @classmethod
-    def from_dict(cls, raw: dict[str, Any]) -> "Plan":
+    def from_dict(cls, raw: dict[str, Any]) -> Plan:
         """Construct a Plan from a parsed JSON dictionary."""
         return cls(
             goal=str(raw.get("goal", "")).strip(),
@@ -81,7 +81,7 @@ class ToolResult:
         }
 
     @classmethod
-    def from_dict(cls, raw: dict[str, Any]) -> "ToolResult":
+    def from_dict(cls, raw: dict[str, Any]) -> ToolResult:
         """Build a ToolResult from a dictionary."""
         return cls(
             ok=bool(raw.get("ok", False)),
@@ -102,7 +102,7 @@ class StepRecord:
     resolved_args: dict[str, Any]
     result_summary: str
     attempts: int
-    status: str  # "succeeded" | "failed" | "skipped"
+    status: str
     duration_s: float
     error: str | None = None
     recoveries: list[str] = field(default_factory=list)

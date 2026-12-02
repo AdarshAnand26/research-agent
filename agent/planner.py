@@ -7,6 +7,7 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
+from agent.config import MAX_PLAN_STEPS, MIN_PLAN_STEPS
 from agent.llm import GeminiClient, JSONRepairError, LLMError
 from agent.models import Plan, Step
 from agent.tools import PLANNER_ALLOWED_TOOLS, get_tool_descriptions
@@ -57,7 +58,6 @@ Required JSON Schema:
   ]
 }}"""
 
-
 _FINANCIAL_INTENT_KEYWORDS = (
     "financial",
     "revenue",
@@ -106,18 +106,17 @@ _FINANCIAL_QUERY_KEYWORDS = (
 )
 
 
-def _is_financial_intent_text(text: str) -> bool:
+def _is_financial_intent_text(text):
     lower = text.lower()
     return any(kw in lower for kw in _FINANCIAL_INTENT_KEYWORDS)
 
 
-def _is_financial_search_query(query: str) -> bool:
+def _is_financial_search_query(query):
     lower = query.lower()
     return any(kw in lower for kw in _FINANCIAL_QUERY_KEYWORDS)
 
 
-def _expression_contains_numeric_literals(expression: str) -> bool:
-    """Return True if an expression contains hardcoded numeric literals."""
+def _expression_contains_numeric_literals(expression):
     try:
         tree = ast.parse(expression, mode="eval")
     except SyntaxError:
@@ -128,7 +127,142 @@ def _expression_contains_numeric_literals(expression: str) -> bool:
     return False
 
 
-def validate_plan(raw: Any, max_steps: int = 8) -> Plan:
+def _validate_step_dependencies(step_id, deps_raw, seen_ids):
+    if deps_raw is None:
+        return []
+    if not isinstance(deps_raw, list):
+        raise PlanValidationError(f"Step {step_id} 'depends_on' must be a list of step IDs.")
+
+    deps = []
+    for dep in deps_raw:
+        if isinstance(dep, bool) or not isinstance(dep, int):
+            raise PlanValidationError(f"Step {step_id} has non-integer dependency: {dep!r}.")
+        if dep == step_id:
+            raise PlanValidationError(f"Step {step_id} cannot depend on itself.")
+        if dep not in seen_ids:
+            raise PlanValidationError(f"Step {step_id} depends on step {dep}, which does not precede it.")
+        if dep not in deps:
+            deps.append(dep)
+    return deps
+
+
+def _validate_step_args(step_id, tool, args, deps, tool_by_id):
+    if tool == "web_search" and not str(args.get("query", "")).strip():
+        raise PlanValidationError(f"Step {step_id} (web_search) requires a non-empty 'query' arg.")
+    if tool == "fetch_page" and not str(args.get("url", "")).strip():
+        raise PlanValidationError(f"Step {step_id} (fetch_page) requires a non-empty 'url' arg.")
+    if tool == "extract_figures":
+        if not deps:
+            raise PlanValidationError(
+                f"Step {step_id} (extract_figures) must depend on an earlier fetch_page or web_search step."
+            )
+        if not any(tool_by_id.get(d) in ("fetch_page", "web_search") for d in deps):
+            raise PlanValidationError(
+                f"Step {step_id} (extract_figures) must depend on a preceding fetch_page or web_search step."
+            )
+        targets = args.get("targets")
+        if not isinstance(targets, list) or not any(str(t).strip() for t in targets):
+            raise PlanValidationError(f"Step {step_id} (extract_figures) requires a non-empty 'targets' list.")
+    if tool == "calculate":
+        expr = str(args.get("expression") or args.get("expression_template") or "").strip()
+        if not expr:
+            raise PlanValidationError(f"Step {step_id} (calculate) requires a non-empty 'expression' arg.")
+        if not any(tool_by_id.get(d) == "extract_figures" for d in deps):
+            raise PlanValidationError(
+                f"Step {step_id} (calculate) must depend on an 'extract_figures' step rather than using hardcoded numbers."
+            )
+        if _expression_contains_numeric_literals(expr):
+            raise PlanValidationError(
+                f"Step {step_id} (calculate) must not pre-fill numeric literals ('{expr}'); "
+                "use symbolic variable names resolved from extract_figures."
+            )
+
+
+def _validate_step_item(idx, item, total_steps, seen_ids, tool_by_id):
+    if not isinstance(item, dict):
+        raise PlanValidationError(f"Step at index {idx} must be a JSON object.")
+    if "id" not in item or isinstance(item["id"], bool) or not isinstance(item["id"], int):
+        raise PlanValidationError(f"Step at index {idx} must have an integer 'id'.")
+
+    step_id = item["id"]
+    if step_id <= 0 or step_id in seen_ids:
+        raise PlanValidationError(f"Invalid or duplicate step id: {step_id}.")
+
+    tool = str(item.get("tool", "")).strip()
+    if tool not in PLANNER_ALLOWED_TOOLS:
+        raise PlanValidationError(
+            f"Step {step_id} has invalid tool '{tool}'. Allowed tools: {sorted(PLANNER_ALLOWED_TOOLS)}."
+        )
+
+    is_last = idx == total_steps - 1
+    if is_last and tool != "llm_synthesize":
+        raise PlanValidationError(f"Last step (step {step_id}) must use tool 'llm_synthesize', got '{tool}'.")
+    if not is_last and tool == "llm_synthesize":
+        raise PlanValidationError(f"Step {step_id} uses 'llm_synthesize' before the final step.")
+
+    description = str(item.get("description", "")).strip()
+    if not description:
+        raise PlanValidationError(f"Step {step_id} must have a non-empty 'description'.")
+
+    success_criteria = str(item.get("success_criteria", "")).strip()
+    if not success_criteria:
+        raise PlanValidationError(f"Step {step_id} must have non-empty 'success_criteria'.")
+
+    args = {} if item.get("args") is None else item.get("args")
+    if not isinstance(args, dict):
+        raise PlanValidationError(f"Step {step_id} 'args' must be a JSON object.")
+
+    deps = _validate_step_dependencies(step_id, item.get("depends_on"), seen_ids)
+    _validate_step_args(step_id, tool, args, deps, tool_by_id)
+
+    seen_ids.add(step_id)
+    tool_by_id[step_id] = tool
+    return Step(
+        id=step_id,
+        description=description,
+        tool=tool,
+        args=dict(args),
+        depends_on=deps,
+        success_criteria=success_criteria,
+        reasoning=str(item.get("reasoning", "")).strip(),
+    )
+
+
+def _validate_financial_fetch_dependencies(validated_steps):
+    steps_by_id = {s.id: s for s in validated_steps}
+    fetch_ids_feeding_extract = set()
+    for step in validated_steps:
+        if step.tool != "extract_figures":
+            continue
+        src_arg = step.args.get("source_step")
+        if isinstance(src_arg, int) and src_arg in steps_by_id and steps_by_id[src_arg].tool == "fetch_page":
+            fetch_ids_feeding_extract.add(src_arg)
+        for dep in step.depends_on:
+            if dep in steps_by_id and steps_by_id[dep].tool == "fetch_page":
+                fetch_ids_feeding_extract.add(dep)
+
+    for step in validated_steps:
+        if step.tool != "fetch_page":
+            continue
+        is_financial_fetch = (step.id in fetch_ids_feeding_extract) or _is_financial_intent_text(
+            f"{step.description} {step.reasoning} {step.success_criteria}"
+        )
+        if not is_financial_fetch:
+            continue
+        search_deps = [
+            steps_by_id[d]
+            for d in step.depends_on
+            if d in steps_by_id and steps_by_id[d].tool == "web_search"
+        ]
+        if not search_deps or not any(_is_financial_search_query(str(sd.args.get("query", ""))) for sd in search_deps):
+            raise PlanValidationError(
+                f"Step {step.id} (fetch_page) is intended to obtain financial figures, so it must depend on "
+                "a web_search step whose query targets financial results/filings "
+                "(e.g. '<company> quarterly results investor relations'), not a general market-positioning search."
+            )
+
+
+def validate_plan(raw: Any, max_steps: int = MAX_PLAN_STEPS) -> Plan:
     """Validate raw parsed JSON into a Plan object or raise PlanValidationError."""
     if not isinstance(raw, dict):
         raise PlanValidationError("Plan must be a JSON object.")
@@ -146,169 +280,27 @@ def validate_plan(raw: Any, max_steps: int = 8) -> Plan:
     if not isinstance(raw_steps, list):
         raise PlanValidationError("Plan 'steps' must be a list.")
 
-    effective_max = max(4, min(int(max_steps), 8))
-    if not (4 <= len(raw_steps) <= effective_max):
-        raise PlanValidationError(
-            f"Plan must contain between 4 and {effective_max} steps; got {len(raw_steps)}."
-        )
+    effective_max = max(MIN_PLAN_STEPS, min(int(max_steps), MAX_PLAN_STEPS))
+    if not (MIN_PLAN_STEPS <= len(raw_steps) <= effective_max):
+        raise PlanValidationError(f"Plan must contain between 4 and {effective_max} steps; got {len(raw_steps)}.")
 
     seen_ids: set[int] = set()
     tool_by_id: dict[int, str] = {}
-    validated_steps: list[Step] = []
-
-    for idx, item in enumerate(raw_steps):
-        if not isinstance(item, dict):
-            raise PlanValidationError(f"Step at index {idx} must be a JSON object.")
-
-        if "id" not in item or isinstance(item["id"], bool) or not isinstance(item["id"], int):
-            raise PlanValidationError(f"Step at index {idx} must have an integer 'id'.")
-        step_id = item["id"]
-        if step_id <= 0 or step_id in seen_ids:
-            raise PlanValidationError(f"Invalid or duplicate step id: {step_id}.")
-
-        tool = str(item.get("tool", "")).strip()
-        if tool not in PLANNER_ALLOWED_TOOLS:
-            raise PlanValidationError(
-                f"Step {step_id} has invalid tool '{tool}'. "
-                f"Allowed tools: {sorted(PLANNER_ALLOWED_TOOLS)}."
-            )
-
-        is_last = idx == len(raw_steps) - 1
-        if is_last and tool != "llm_synthesize":
-            raise PlanValidationError(
-                f"Last step (step {step_id}) must use tool 'llm_synthesize', got '{tool}'."
-            )
-        if not is_last and tool == "llm_synthesize":
-            raise PlanValidationError(
-                f"Step {step_id} uses 'llm_synthesize' before the final step."
-            )
-
-        description = str(item.get("description", "")).strip()
-        if not description:
-            raise PlanValidationError(f"Step {step_id} must have a non-empty 'description'.")
-
-        success_criteria = str(item.get("success_criteria", "")).strip()
-        if not success_criteria:
-            raise PlanValidationError(f"Step {step_id} must have non-empty 'success_criteria'.")
-
-        args = item.get("args")
-        if args is None:
-            args = {}
-        if not isinstance(args, dict):
-            raise PlanValidationError(f"Step {step_id} 'args' must be a JSON object.")
-
-        deps_raw = item.get("depends_on")
-        if deps_raw is None:
-            deps_raw = []
-        if not isinstance(deps_raw, list):
-            raise PlanValidationError(f"Step {step_id} 'depends_on' must be a list of step IDs.")
-
-        deps: list[int] = []
-        for dep in deps_raw:
-            if isinstance(dep, bool) or not isinstance(dep, int):
-                raise PlanValidationError(f"Step {step_id} has non-integer dependency: {dep!r}.")
-            if dep == step_id:
-                raise PlanValidationError(f"Step {step_id} cannot depend on itself.")
-            if dep not in seen_ids:
-                raise PlanValidationError(
-                    f"Step {step_id} depends on step {dep}, which does not precede it."
-                )
-            if dep not in deps:
-                deps.append(dep)
-
-        # Tool-specific arg and grounding validation
-        if tool == "web_search" and not str(args.get("query", "")).strip():
-            raise PlanValidationError(f"Step {step_id} (web_search) requires a non-empty 'query' arg.")
-        if tool == "fetch_page" and not str(args.get("url", "")).strip():
-            raise PlanValidationError(f"Step {step_id} (fetch_page) requires a non-empty 'url' arg.")
-        if tool == "extract_figures":
-            if not deps:
-                raise PlanValidationError(
-                    f"Step {step_id} (extract_figures) must depend on an earlier fetch_page or web_search step."
-                )
-            if not any(tool_by_id.get(d) in ("fetch_page", "web_search") for d in deps):
-                raise PlanValidationError(
-                    f"Step {step_id} (extract_figures) must depend on a preceding fetch_page or web_search step."
-                )
-            targets = args.get("targets")
-            if not isinstance(targets, list) or not any(str(t).strip() for t in targets):
-                raise PlanValidationError(
-                    f"Step {step_id} (extract_figures) requires a non-empty 'targets' list."
-                )
-        if tool == "calculate":
-            expr = str(args.get("expression") or args.get("expression_template") or "").strip()
-            if not expr:
-                raise PlanValidationError(f"Step {step_id} (calculate) requires a non-empty 'expression' arg.")
-            if not any(tool_by_id.get(d) == "extract_figures" for d in deps):
-                raise PlanValidationError(
-                    f"Step {step_id} (calculate) must depend on an 'extract_figures' step rather than using hardcoded numbers."
-                )
-            if _expression_contains_numeric_literals(expr):
-                raise PlanValidationError(
-                    f"Step {step_id} (calculate) must not pre-fill numeric literals ('{expr}'); "
-                    "use symbolic variable names resolved from extract_figures."
-                )
-
-        seen_ids.add(step_id)
-        tool_by_id[step_id] = tool
-        validated_steps.append(
-            Step(
-                id=step_id,
-                description=description,
-                tool=tool,
-                args=dict(args),
-                depends_on=deps,
-                success_criteria=success_criteria,
-                reasoning=str(item.get("reasoning", "")).strip(),
-            )
-        )
-
-    # Cross-step rule: any fetch_page intended for financial figures (explicitly or feeding extract_figures)
-    # must depend on a web_search step whose query targets financial results/filings.
-    steps_by_id = {s.id: s for s in validated_steps}
-    fetch_ids_feeding_extract: set[int] = set()
-    for s in validated_steps:
-        if s.tool == "extract_figures":
-            src_arg = s.args.get("source_step")
-            if isinstance(src_arg, int) and src_arg in steps_by_id and steps_by_id[src_arg].tool == "fetch_page":
-                fetch_ids_feeding_extract.add(src_arg)
-            for dep in s.depends_on:
-                if dep in steps_by_id and steps_by_id[dep].tool == "fetch_page":
-                    fetch_ids_feeding_extract.add(dep)
-
-    for s in validated_steps:
-        if s.tool != "fetch_page":
-            continue
-        is_financial_fetch = (s.id in fetch_ids_feeding_extract) or _is_financial_intent_text(
-            f"{s.description} {s.reasoning} {s.success_criteria}"
-        )
-        if not is_financial_fetch:
-            continue
-        search_deps = [
-            steps_by_id[d]
-            for d in s.depends_on
-            if d in steps_by_id and steps_by_id[d].tool == "web_search"
-        ]
-        if not search_deps or not any(_is_financial_search_query(str(sd.args.get("query", ""))) for sd in search_deps):
-            raise PlanValidationError(
-                f"Step {s.id} (fetch_page) is intended to obtain financial figures, so it must depend on "
-                "a web_search step whose query targets financial results/filings "
-                "(e.g. '<company> quarterly results investor relations'), not a general market-positioning search."
-            )
-
+    validated_steps = [
+        _validate_step_item(idx, item, len(raw_steps), seen_ids, tool_by_id)
+        for idx, item in enumerate(raw_steps)
+    ]
+    _validate_financial_fetch_dependencies(validated_steps)
     return Plan(goal=goal, assumptions=assumptions, steps=validated_steps)
 
 
-def create_plan(goal: str, llm: GeminiClient, max_steps: int = 8) -> Plan:
-    """Generate and validate a step-by-step Plan for the given goal.
-
-    Re-prompts the LLM once with validation or parsing errors if the initial output is invalid.
-    """
+def create_plan(goal: str, llm: GeminiClient, max_steps: int = MAX_PLAN_STEPS) -> Plan:
+    """Generate and validate a step-by-step Plan, re-prompting once on validation errors."""
     if not isinstance(goal, str) or not goal.strip():
         raise PlanValidationError("Goal must be a non-empty string.")
 
     today = datetime.now(timezone.utc).date().isoformat()
-    effective_max = max(4, min(int(max_steps), 8))
+    effective_max = max(MIN_PLAN_STEPS, min(int(max_steps), MAX_PLAN_STEPS))
     system = _PLANNER_SYSTEM_PROMPT.format(max_steps=effective_max, today=today)
     tools_block = get_tool_descriptions()
 

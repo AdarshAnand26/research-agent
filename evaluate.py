@@ -7,80 +7,69 @@ import json
 from pathlib import Path
 from typing import Any
 
+from agent.config import DEFAULT_EVAL_COMPANIES, DEFAULT_EVAL_OUT_DIR
 from agent.llm import GeminiClient
 from agent.planner import validate_plan
 from main import run_agent
 
+DEFAULT_COMPANIES = DEFAULT_EVAL_COMPANIES
 
-DEFAULT_COMPANIES = ["Zomato", "Stripe", "Notion"]
+_REQUIRED_REPORT_KEYS = {
+    "goal",
+    "assumptions",
+    "plan",
+    "execution_summary",
+    "key_findings",
+    "sources",
+    "failures_and_recoveries",
+    "limitations",
+    "confidence_note",
+}
 
 
-def _extract_cited_urls(report: dict[str, Any]) -> list[str]:
-    """Collect every URL cited inside key_findings."""
+def _extract_cited_urls(report):
     kf = report.get("key_findings") or {}
-    cited: list[str] = []
-    for comp in kf.get("competitors") or []:
-        if isinstance(comp, dict):
-            cited.extend(str(u).strip() for u in (comp.get("citations") or []) if str(u).strip())
-    for sig in kf.get("market_signals") or []:
-        if isinstance(sig, dict):
-            cited.extend(str(u).strip() for u in (sig.get("citations") or []) if str(u).strip())
-    for tk in kf.get("strategic_takeaways") or []:
-        if isinstance(tk, dict):
-            cited.extend(str(u).strip() for u in (tk.get("citations") or []) if str(u).strip())
+    cited = []
+    for section in ("competitors", "market_signals", "strategic_takeaways"):
+        for item in kf.get(section) or []:
+            if isinstance(item, dict):
+                cited.extend(str(u).strip() for u in (item.get("citations") or []) if str(u).strip())
     return cited
 
 
 def score_report(report: dict[str, Any]) -> dict[str, Any]:
     """Score a single run report across validity, execution, breadth, completeness, and grounding."""
-    # 1. Plan valid
-    plan_valid = False
     try:
         validate_plan(report.get("plan"))
         plan_valid = True
     except Exception:
         plan_valid = False
 
-    # 2. All steps succeeded
     metrics = report.get("metrics") or {}
     all_succeeded = (
         int(metrics.get("steps_total", 0)) > 0
         and int(metrics.get("steps_succeeded", 0)) == int(metrics.get("steps_total", 0))
     )
 
-    # 3. Number of sources > 3
     sources = report.get("sources") or []
     collected_urls = {str(s.get("url", "")).strip() for s in sources if isinstance(s, dict)}
     sources_gt_3 = len(collected_urls) > 3
 
-    # 4. Report sections complete
-    required_top = {
-        "goal",
-        "assumptions",
-        "plan",
-        "execution_summary",
-        "key_findings",
-        "sources",
-        "failures_and_recoveries",
-        "limitations",
-        "confidence_note",
-    }
     kf = report.get("key_findings") or {}
     sections_complete = (
-        required_top.issubset(report.keys())
+        _REQUIRED_REPORT_KEYS.issubset(report.keys())
         and bool(str(kf.get("overview", "")).strip())
         and bool(kf.get("competitors"))
         and bool(kf.get("market_signals"))
     )
 
-    # 5. Hallucination check: all cited URLs appear in collected tool outputs
     cited_urls = _extract_cited_urls(report)
     hallucinated_urls = [u for u in cited_urls if u not in collected_urls]
     no_hallucinated_urls = len(hallucinated_urls) == 0
 
-    checks = [plan_valid, all_succeeded, sources_gt_3, sections_complete, no_hallucinated_urls]
-    total_score = sum(1 for c in checks if c)
-
+    total_score = sum(
+        1 for passed in (plan_valid, all_succeeded, sources_gt_3, sections_complete, no_hallucinated_urls) if passed
+    )
     return {
         "plan_valid": plan_valid,
         "all_steps_succeeded": all_succeeded,
@@ -95,9 +84,27 @@ def score_report(report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _failed_eval_record(company, out_dir, exc):
+    return {
+        "company": company,
+        "status": f"error: {exc}",
+        "out_dir": str(out_dir),
+        "plan_valid": False,
+        "all_steps_succeeded": False,
+        "sources_count": 0,
+        "sources_gt_3": False,
+        "sections_complete": False,
+        "cited_urls_count": 0,
+        "hallucinated_urls": [],
+        "no_hallucinated_urls": False,
+        "score": "0/5",
+        "score_numeric": 0,
+    }
+
+
 def evaluate_companies(
     companies: list[str],
-    out_root: str | Path = "runs/eval",
+    out_root: str | Path = DEFAULT_EVAL_OUT_DIR,
     use_cache: bool = True,
     llm: GeminiClient | None = None,
 ) -> list[dict[str, Any]]:
@@ -108,11 +115,10 @@ def evaluate_companies(
 
     for company in companies:
         slug = "".join(ch.lower() if ch.isalnum() else "_" for ch in company).strip("_") or "company"
-        goal = f"Produce a competitive-landscape brief for {company}"
         out_dir = root / slug
         try:
             run_out = run_agent(
-                goal=goal,
+                goal=f"Produce a competitive-landscape brief for {company}",
                 out_dir=out_dir,
                 use_cache=use_cache,
                 llm=llm,
@@ -120,26 +126,9 @@ def evaluate_companies(
             scores = score_report(run_out["report"])
             results.append({"company": company, "status": "completed", "out_dir": str(out_dir), **scores})
         except Exception as exc:
-            results.append(
-                {
-                    "company": company,
-                    "status": f"error: {exc}",
-                    "out_dir": str(out_dir),
-                    "plan_valid": False,
-                    "all_steps_succeeded": False,
-                    "sources_count": 0,
-                    "sources_gt_3": False,
-                    "sections_complete": False,
-                    "cited_urls_count": 0,
-                    "hallucinated_urls": [],
-                    "no_hallucinated_urls": False,
-                    "score": "0/5",
-                    "score_numeric": 0,
-                }
-            )
+            results.append(_failed_eval_record(company, out_dir, exc))
 
-    summary_path = root / "evaluation_summary.json"
-    summary_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    (root / "evaluation_summary.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
     return results
 
 
@@ -154,21 +143,22 @@ def print_summary_table(results: list[dict[str, Any]]) -> None:
     print("=" * len(header))
     print(header)
     print("-" * len(header))
-    for r in results:
-        src_str = f"{'Y' if r['sources_gt_3'] else 'N'} ({r['sources_count']})"
+    for row in results:
+        src_str = f"{'Y' if row['sources_gt_3'] else 'N'} ({row['sources_count']})"
         print(
-            f"{r['company']:<16} | "
-            f"{'Y' if r['plan_valid'] else 'N':<5} | "
-            f"{'Y' if r['all_steps_succeeded'] else 'N':<5} | "
+            f"{row['company']:<16} | "
+            f"{'Y' if row['plan_valid'] else 'N':<5} | "
+            f"{'Y' if row['all_steps_succeeded'] else 'N':<5} | "
             f"{src_str:<8} | "
-            f"{'Y' if r['sections_complete'] else 'N':<8} | "
-            f"{'Y' if r['no_hallucinated_urls'] else 'N':<8} | "
-            f"{r['score']:<5}"
+            f"{'Y' if row['sections_complete'] else 'N':<8} | "
+            f"{'Y' if row['no_hallucinated_urls'] else 'N':<8} | "
+            f"{row['score']:<5}"
         )
     print("=" * len(header))
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint for multi-company evaluation."""
     parser = argparse.ArgumentParser(description="Evaluate the research agent on multiple companies.")
     parser.add_argument(
         "--companies",
@@ -178,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--out",
-        default="runs/eval",
+        default=DEFAULT_EVAL_OUT_DIR,
         help="Root directory for evaluation outputs (default: runs/eval).",
     )
     parser.add_argument(
@@ -188,11 +178,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    results = evaluate_companies(
-        companies=args.companies,
-        out_root=args.out,
-        use_cache=not args.no_cache,
-    )
+    results = evaluate_companies(companies=args.companies, out_root=args.out, use_cache=not args.no_cache)
     print_summary_table(results)
     return 0
 

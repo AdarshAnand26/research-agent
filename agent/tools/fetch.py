@@ -13,19 +13,18 @@ from bs4 import BeautifulSoup
 from pypdf import PdfReader
 
 from agent.cache import get_cache
+from agent.config import (
+    DEFAULT_FETCH_MAX_CHARS,
+    DEFAULT_USER_AGENT,
+    FETCH_TIMEOUT_S,
+    MAX_FETCH_MAX_CHARS,
+    MIN_FETCH_MAX_CHARS,
+    MIN_USEFUL_TEXT_CHARS,
+)
 from agent.tools.base import fail, ok, trigger_simulated_failure_if_armed
 
 
-DEFAULT_USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/124.0.0.0 Safari/537.36"
-)
-MIN_USEFUL_TEXT_CHARS = 100
-
-
-def _clean_html(html: str, max_chars: int) -> tuple[str, str]:
-    """Strip boilerplate tags and extract page title and normalized text."""
+def _clean_html(html, max_chars):
     soup = BeautifulSoup(html, "html.parser")
     title = soup.title.get_text(" ", strip=True) if soup.title else ""
 
@@ -33,15 +32,13 @@ def _clean_html(html: str, max_chars: int) -> tuple[str, str]:
         for tag in soup.find_all(tag_name):
             tag.decompose()
 
-    text = soup.get_text(separator=" ", strip=True)
-    text = re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"\s+", " ", soup.get_text(separator=" ", strip=True)).strip()
     if len(text) > max_chars:
         text = text[:max_chars].rstrip() + "..."
     return title, text
 
 
-def _extract_pdf_text(raw_bytes: bytes, url: str, max_chars: int) -> tuple[str | None, str | None, str | None]:
-    """Extract cleaned text from PDF bytes. Returns (title, text, error)."""
+def _extract_pdf_text(raw_bytes, url, max_chars):
     if not raw_bytes:
         return None, None, f"Empty PDF payload from {url}"
 
@@ -53,7 +50,7 @@ def _extract_pdf_text(raw_bytes: bytes, url: str, max_chars: int) -> tuple[str |
     if reader.is_encrypted:
         return None, None, f"Encrypted PDF cannot be extracted without a password: {url}"
 
-    page_texts: list[str] = []
+    page_texts = []
     for page in reader.pages:
         try:
             extracted = page.extract_text() or ""
@@ -84,28 +81,46 @@ def _extract_pdf_text(raw_bytes: bytes, url: str, max_chars: int) -> tuple[str |
     return meta_title or fallback_title, text, None
 
 
-def _is_pdf_response(url: str, final_url: str, content_type: str) -> bool:
-    """Detect whether the fetched response should be parsed as a PDF."""
+def _is_pdf_response(url, final_url, content_type):
     if "pdf" in content_type:
         return True
     if "text/html" in content_type or "xhtml" in content_type:
         return False
-    orig_path = urlparse(url).path.lower()
-    dest_path = urlparse(final_url).path.lower()
-    return orig_path.endswith(".pdf") or dest_path.endswith(".pdf")
+    return urlparse(url).path.lower().endswith(".pdf") or urlparse(final_url).path.lower().endswith(".pdf")
 
 
-def fetch_page(url: str, max_chars: int = 4000, use_cache: bool = True) -> dict[str, Any]:
-    """Fetch an HTTP(S) web page or PDF and extract cleaned main text.
+def _clamp_max_chars(max_chars):
+    try:
+        return max(MIN_FETCH_MAX_CHARS, min(int(max_chars), MAX_FETCH_MAX_CHARS))
+    except (TypeError, ValueError):
+        return DEFAULT_FETCH_MAX_CHARS
 
-    Args:
-        url: HTTP or HTTPS URL to fetch.
-        max_chars: Maximum characters of cleaned text to return.
-        use_cache: Whether to read/write the on-disk cache.
 
-    Returns:
-        Uniform tool result dict with {url, title, text, char_count}.
-    """
+def _parse_response_body(response, clean_url, char_limit):
+    final_url = str(getattr(response, "url", None) or clean_url)
+    content_type = response.headers.get("Content-Type", "").lower()
+
+    if _is_pdf_response(clean_url, final_url, content_type):
+        title, text, pdf_err = _extract_pdf_text(response.content, final_url, max_chars=char_limit)
+        if pdf_err or not text:
+            return None, fail(pdf_err or f"Failed to extract PDF text from {final_url}", retryable=False)
+        return (final_url, title or "", text), None
+
+    if "octet-stream" in content_type or "image/" in content_type or "video/" in content_type:
+        return None, fail(f"Unsupported non-HTML content type '{content_type}' at {clean_url}", retryable=False)
+
+    title, text = _clean_html(response.text, max_chars=char_limit)
+    if len(text) < MIN_USEFUL_TEXT_CHARS:
+        return None, fail(f"Extracted text too short ({len(text)} chars) from {clean_url}", retryable=False)
+    return (final_url, title, text), None
+
+
+def fetch_page(
+    url: str,
+    max_chars: int = DEFAULT_FETCH_MAX_CHARS,
+    use_cache: bool = True,
+) -> dict[str, Any]:
+    """Fetch an HTTP(S) web page or PDF and extract cleaned main text."""
     try:
         trigger_simulated_failure_if_armed("fetch_page")
 
@@ -117,11 +132,7 @@ def fetch_page(url: str, max_chars: int = 4000, use_cache: bool = True) -> dict[
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             return fail(f"Invalid HTTP(S) URL: {clean_url}", retryable=False)
 
-        try:
-            char_limit = max(200, min(int(max_chars), 20000))
-        except (TypeError, ValueError):
-            char_limit = 4000
-
+        char_limit = _clamp_max_chars(max_chars)
         cache = get_cache()
         cache_key = {"url": clean_url, "max_chars": char_limit}
         if use_cache:
@@ -131,48 +142,26 @@ def fetch_page(url: str, max_chars: int = 4000, use_cache: bool = True) -> dict[
 
         response = requests.get(
             clean_url,
-            timeout=10,
+            timeout=FETCH_TIMEOUT_S,
             headers={
                 "User-Agent": DEFAULT_USER_AGENT,
                 "Accept": "text/html,application/xhtml+xml,application/pdf,application/xml;q=0.9,*/*;q=0.8",
                 "Accept-Language": "en-US,en;q=0.9",
             },
         )
+        if response.status_code == 429 or 500 <= response.status_code < 600:
+            return fail(f"HTTP {response.status_code} fetching {clean_url}", retryable=True)
+        if response.status_code >= 400:
+            return fail(f"HTTP {response.status_code} fetching {clean_url}", retryable=False)
 
-        status = response.status_code
-        if status == 429 or 500 <= status < 600:
-            return fail(f"HTTP {status} fetching {clean_url}", retryable=True)
-        if status >= 400:
-            return fail(f"HTTP {status} fetching {clean_url}", retryable=False)
+        parsed_body, err_result = _parse_response_body(response, clean_url, char_limit)
+        if err_result is not None:
+            return err_result
 
-        final_url = str(getattr(response, "url", None) or clean_url)
-        content_type = response.headers.get("Content-Type", "").lower()
-
-        if _is_pdf_response(clean_url, final_url, content_type):
-            title, text, pdf_err = _extract_pdf_text(response.content, final_url, max_chars=char_limit)
-            if pdf_err or not text:
-                return fail(pdf_err or f"Failed to extract PDF text from {final_url}", retryable=False)
-        else:
-            if "octet-stream" in content_type or "image/" in content_type or "video/" in content_type:
-                return fail(f"Unsupported non-HTML content type '{content_type}' at {clean_url}", retryable=False)
-
-            title, text = _clean_html(response.text, max_chars=char_limit)
-            if len(text) < MIN_USEFUL_TEXT_CHARS:
-                return fail(
-                    f"Extracted text too short ({len(text)} chars) from {clean_url}",
-                    retryable=False,
-                )
-
-        payload = {
-            "url": final_url,
-            "title": title or "",
-            "text": text,
-            "char_count": len(text),
-        }
-
+        final_url, title, text = parsed_body
+        payload = {"url": final_url, "title": title, "text": text, "char_count": len(text)}
         if use_cache:
             cache.set("fetch_page", cache_key, payload)
-
         return ok(payload)
     except TimeoutError as exc:
         return fail(str(exc), retryable=True)

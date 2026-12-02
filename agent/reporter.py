@@ -2,31 +2,22 @@
 
 from __future__ import annotations
 
-import calendar
 import json
 import re
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from agent.config import STALE_DATA_DAYS
 from agent.executor import ExecutionResult, parse_period_recency
 from agent.llm import GeminiClient, LLMError
 from agent.models import Plan
 
-
 _MONTHS = {
-    "jan": 1, "january": 1,
-    "feb": 2, "february": 2,
-    "mar": 3, "march": 3,
-    "apr": 4, "april": 4,
-    "may": 5,
-    "jun": 6, "june": 6,
-    "jul": 7, "july": 7,
-    "aug": 8, "august": 8,
-    "sep": 9, "sept": 9, "september": 9,
-    "oct": 10, "october": 10,
-    "nov": 11, "november": 11,
-    "dec": 12, "december": 12,
+    "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
+    "apr": 4, "april": 4, "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7,
+    "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9,
+    "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
 }
 
 _ISO_DATE_RE = re.compile(r"\b(20\d{2})[-/](0?[1-9]|1[0-2])[-/](0?[1-9]|[12]\d|3[01])\b")
@@ -97,7 +88,7 @@ Required JSON Schema:
 }}"""
 
 
-def _safe_date(year: int, month: int, day: int, max_date: date) -> date | None:
+def _safe_date(year, month, day, max_date):
     try:
         candidate = date(year, month, day)
         return candidate if candidate <= max_date else None
@@ -105,11 +96,10 @@ def _safe_date(year: int, month: int, day: int, max_date: date) -> date | None:
         return None
 
 
-def _extract_dates_from_text(text: str, max_date: date) -> list[tuple[date, str]]:
-    """Extract (date_obj, display_str) pairs from text/URLs, bounded by max_date."""
+def _extract_dates_from_text(text, max_date):
     if not text:
         return []
-    found: list[tuple[date, str]] = []
+    found = []
 
     p_dt, p_lbl = parse_period_recency(text, max_date=max_date)
     if p_dt and p_lbl:
@@ -142,13 +132,11 @@ def _extract_dates_from_text(text: str, max_date: date) -> list[tuple[date, str]
         if dt:
             found.append((dt, f"{y_int:04d}-{m_int:02d}"))
 
-    # Only fall back to standalone year mentions if no finer-grained date was extracted
     if not found:
         for y_str in _YEAR_RE.findall(text):
             y_int = int(y_str)
             if 2015 <= y_int <= max_date.year:
-                dt = min(max_date, date(y_int, 12, 31))
-                found.append((dt, str(y_int)))
+                found.append((min(max_date, date(y_int, 12, 31)), str(y_int)))
 
     return found
 
@@ -159,19 +147,13 @@ def assess_data_freshness(
 ) -> dict[str, Any]:
     """Find the newest verifiable date across collected sources/documents and warn if > 12 months old."""
     ref_date = reference_date or datetime.now(timezone.utc).date()
-    best_dt: date | None = None
-    best_label: str | None = None
-    best_url: str | None = None
+    best_dt = best_label = best_url = None
+    best_doc_dt = best_doc_label = best_doc_url = None
 
-    best_doc_dt: date | None = None
-    best_doc_label: str | None = None
-    best_doc_url: str | None = None
-
-    candidates: list[tuple[str, str, bool]] = []
+    candidates = []
     for src in exec_result.collected_urls:
         url = str(src.get("url", ""))
-        blob = " ".join([url, str(src.get("title", "")), str(src.get("snippet", ""))])
-        candidates.append((url, blob, False))
+        candidates.append((url, " ".join([url, str(src.get("title", "")), str(src.get("snippet", ""))]), False))
 
     for out in exec_result.step_outputs.values():
         if not isinstance(out, dict) or not out.get("ok"):
@@ -185,13 +167,9 @@ def assess_data_freshness(
     for url, blob, is_doc in candidates:
         for dt, label in _extract_dates_from_text(blob, ref_date):
             if best_dt is None or dt > best_dt:
-                best_dt = dt
-                best_label = label
-                best_url = url or best_url
+                best_dt, best_label, best_url = dt, label, (url or best_url)
             if is_doc and (best_doc_dt is None or dt > best_doc_dt):
-                best_doc_dt = dt
-                best_doc_label = label
-                best_doc_url = url or best_doc_url
+                best_doc_dt, best_doc_label, best_doc_url = dt, label, (url or best_doc_url)
 
     if best_dt is None:
         return {
@@ -208,12 +186,12 @@ def assess_data_freshness(
 
     age_days = (ref_date - best_dt).days
     doc_age_days = (ref_date - best_doc_dt).days if best_doc_dt is not None else None
-    is_stale = age_days > 365 or (doc_age_days is not None and doc_age_days > 365)
+    is_stale = age_days > STALE_DATA_DAYS or (doc_age_days is not None and doc_age_days > STALE_DATA_DAYS)
 
-    warnings: list[str] = []
-    if age_days > 365:
+    warnings = []
+    if age_days > STALE_DATA_DAYS:
         warnings.append(f"Newest verifiable source date ({best_label}) is {age_days} days old (> 12 months).")
-    if doc_age_days is not None and doc_age_days > 365 and best_doc_label:
+    if doc_age_days is not None and doc_age_days > STALE_DATA_DAYS and best_doc_label:
         warnings.append(
             f"Best available fetched document ({best_doc_label} at {best_doc_url}) is {doc_age_days} days old (> 12 months)."
         )
@@ -230,17 +208,15 @@ def assess_data_freshness(
     }
 
 
-def _build_evidence_bundle(exec_result: ExecutionResult) -> tuple[list[dict[str, Any]], list[str]]:
-    """Condense collected tool outputs and deduplicated source URLs for synthesis."""
-    evidence_items: list[dict[str, Any]] = []
-    allowed_urls: list[str] = [u["url"] for u in exec_result.collected_urls]
+def _build_evidence_bundle(exec_result):
+    evidence_items = []
+    allowed_urls = [u["url"] for u in exec_result.collected_urls]
 
     for record in exec_result.records:
         if record.tool == "llm_synthesize":
             continue
         raw_out = exec_result.step_outputs.get(record.step_id, {})
         data = raw_out.get("data") if raw_out.get("ok") else None
-        # Keep synthesis context compact by trimming duplicated source_text inside extract_figures
         if record.tool == "extract_figures" and isinstance(data, dict):
             data = {k: v for k, v in data.items() if k != "source_text"}
         evidence_items.append(
@@ -253,7 +229,6 @@ def _build_evidence_bundle(exec_result: ExecutionResult) -> tuple[list[dict[str,
                 "error": record.error,
             }
         )
-
     return evidence_items, allowed_urls
 
 
@@ -266,8 +241,7 @@ def synthesize_grounded_brief(
     today = datetime.now(timezone.utc).date().isoformat()
     evidence_items, allowed_urls = _build_evidence_bundle(exec_result)
 
-    has_data = any(item.get("data") is not None for item in evidence_items)
-    if not has_data:
+    if not any(item.get("data") is not None for item in evidence_items):
         return {
             "key_findings": {
                 "overview": (
@@ -348,9 +322,7 @@ def collect_extracted_figures(exec_result: ExecutionResult) -> list[dict[str, An
             unit = fig.get("unit")
             period = fig.get("period")
             is_unspecified = bool(fig.get("unit_unspecified")) or unit is None or period is None
-            unit_disp = str(unit) if unit else "unit unspecified"
-            period_disp = str(period) if period else "period unspecified"
-            formatted = f"{fig.get('value')} {unit_disp} ({period_disp})"
+            formatted = f"{fig.get('value')} {unit or 'unit unspecified'} ({period or 'period unspecified'})"
             collected.append(
                 {
                     "step_id": record.step_id,
@@ -365,6 +337,71 @@ def collect_extracted_figures(exec_result: ExecutionResult) -> list[dict[str, An
                 }
             )
     return collected
+
+
+def _build_execution_summary(exec_result):
+    return [
+        {
+            "step_id": r.step_id,
+            "description": r.description,
+            "tool": r.tool,
+            "status": r.status,
+            "attempts": r.attempts,
+            "duration_s": r.duration_s,
+            "what_happened": r.result_summary,
+            "error": r.error,
+        }
+        for r in exec_result.records
+    ]
+
+
+def _build_failures_and_recoveries(exec_result):
+    entries = []
+    for r in exec_result.records:
+        if r.recoveries or r.status in ("failed", "skipped"):
+            entries.append(
+                {
+                    "step_id": r.step_id,
+                    "tool": r.tool,
+                    "final_status": r.status,
+                    "attempts": r.attempts,
+                    "recoveries": list(r.recoveries),
+                    "error": r.error,
+                }
+            )
+    if exec_result.aborted_reason:
+        entries.append(
+            {
+                "step_id": None,
+                "tool": "executor",
+                "final_status": "aborted",
+                "attempts": exec_result.total_tool_calls,
+                "recoveries": [],
+                "error": exec_result.aborted_reason,
+            }
+        )
+    return entries
+
+
+def _build_limitations(synthesis, exec_result, extracted_figures, data_freshness):
+    limitations = list(synthesis.get("limitations") or [])
+    for fig in extracted_figures:
+        if fig.get("unit_unspecified"):
+            limitations.append(
+                f"Figure '{fig.get('name')}' ({fig.get('formatted')}) flagged as 'unit unspecified' "
+                "because unit/currency or period was missing in the quoted snippet."
+            )
+    failed_steps = [r for r in exec_result.records if r.status in ("failed", "skipped")]
+    if failed_steps:
+        limitations.append(
+            f"{len(failed_steps)} step(s) did not complete cleanly: "
+            + ", ".join(f"Step {r.step_id} ({r.status})" for r in failed_steps)
+        )
+    if len(exec_result.collected_urls) < 3:
+        limitations.append(f"Limited source breadth ({len(exec_result.collected_urls)} unique URLs collected).")
+    if data_freshness.get("warning"):
+        limitations.append(str(data_freshness["warning"]))
+    return limitations
 
 
 def build_report_payload(
@@ -390,72 +427,9 @@ def build_report_payload(
         }
 
     data_freshness = assess_data_freshness(exec_result)
-
-    execution_summary = [
-        {
-            "step_id": r.step_id,
-            "description": r.description,
-            "tool": r.tool,
-            "status": r.status,
-            "attempts": r.attempts,
-            "duration_s": r.duration_s,
-            "what_happened": r.result_summary,
-            "error": r.error,
-        }
-        for r in exec_result.records
-    ]
-
-    failures_and_recoveries: list[dict[str, Any]] = []
-    for r in exec_result.records:
-        if r.recoveries or r.status in ("failed", "skipped"):
-            failures_and_recoveries.append(
-                {
-                    "step_id": r.step_id,
-                    "tool": r.tool,
-                    "final_status": r.status,
-                    "attempts": r.attempts,
-                    "recoveries": list(r.recoveries),
-                    "error": r.error,
-                }
-            )
-    if exec_result.aborted_reason:
-        failures_and_recoveries.append(
-            {
-                "step_id": None,
-                "tool": "executor",
-                "final_status": "aborted",
-                "attempts": exec_result.total_tool_calls,
-                "recoveries": [],
-                "error": exec_result.aborted_reason,
-            }
-        )
-
-    limitations = list(synthesis.get("limitations") or [])
     extracted_figures = collect_extracted_figures(exec_result)
-    for fig in extracted_figures:
-        if fig.get("unit_unspecified"):
-            limitations.append(
-                f"Figure '{fig.get('name')}' ({fig.get('formatted')}) flagged as 'unit unspecified' "
-                "because unit/currency or period was missing in the quoted snippet."
-            )
-
-    failed_steps = [r for r in exec_result.records if r.status in ("failed", "skipped")]
-    if failed_steps:
-        limitations.append(
-            f"{len(failed_steps)} step(s) did not complete cleanly: "
-            + ", ".join(f"Step {r.step_id} ({r.status})" for r in failed_steps)
-        )
-    if len(exec_result.collected_urls) < 3:
-        limitations.append(f"Limited source breadth ({len(exec_result.collected_urls)} unique URLs collected).")
-    if data_freshness.get("warning"):
-        limitations.append(str(data_freshness["warning"]))
-
     llm_model_used = getattr(llm, "last_model_used", None) or getattr(llm, "model", None)
     llm_models_used = list(getattr(llm, "models_used", []) or ([] if not llm_model_used else [llm_model_used]))
-    llm_fallbacks = list(getattr(llm, "fallback_events", []) or [])
-    llm_calls = int(getattr(llm, "real_call_count", getattr(llm, "call_count", 0)) or 0)
-    llm_cache_hits = int(getattr(llm, "cache_hits", 0) or 0)
-    llm_call_budget = getattr(llm, "max_llm_calls", None)
 
     return {
         "run_id": run_id,
@@ -463,25 +437,25 @@ def build_report_payload(
         "goal": plan.goal,
         "llm_model_used": llm_model_used,
         "llm_models_used": llm_models_used,
-        "llm_fallbacks": llm_fallbacks,
+        "llm_fallbacks": list(getattr(llm, "fallback_events", []) or []),
         "data_freshness": data_freshness,
         "assumptions": list(plan.assumptions),
         "plan": plan.to_dict(),
-        "execution_summary": execution_summary,
+        "execution_summary": _build_execution_summary(exec_result),
         "extracted_figures": extracted_figures,
         "key_findings": synthesis.get("key_findings", {}),
         "sources": list(exec_result.collected_urls),
-        "failures_and_recoveries": failures_and_recoveries,
-        "limitations": limitations,
+        "failures_and_recoveries": _build_failures_and_recoveries(exec_result),
+        "limitations": _build_limitations(synthesis, exec_result, extracted_figures, data_freshness),
         "confidence_note": synthesis.get(
             "confidence_note",
             {"level": "medium", "rationale": "Based on available live web search and fetched pages."},
         ),
         "metrics": {
             "total_tool_calls": exec_result.total_tool_calls,
-            "llm_calls": llm_calls,
-            "llm_cache_hits": llm_cache_hits,
-            "llm_call_budget": llm_call_budget,
+            "llm_calls": int(getattr(llm, "real_call_count", getattr(llm, "call_count", 0)) or 0),
+            "llm_cache_hits": int(getattr(llm, "cache_hits", 0) or 0),
+            "llm_call_budget": getattr(llm, "max_llm_calls", None),
             "steps_total": len(exec_result.records),
             "steps_succeeded": sum(1 for r in exec_result.records if r.status == "succeeded"),
             "steps_failed": sum(1 for r in exec_result.records if r.status == "failed"),
@@ -491,22 +465,21 @@ def build_report_payload(
     }
 
 
-def render_markdown_report(report: dict[str, Any]) -> str:
-    """Render the structured report dictionary into a clean Markdown brief."""
-    lines: list[str] = []
-    lines.append("# Competitive-Landscape Brief")
-    lines.append("")
-    lines.append(f"- **Goal:** {report.get('goal', '')}")
-    lines.append(f"- **Run ID:** `{report.get('run_id', '')}`")
-    lines.append(f"- **Generated At:** {report.get('generated_at', '')}")
+def _append_markdown_header(report, lines):
+    lines.extend(
+        [
+            "# Competitive-Landscape Brief",
+            "",
+            f"- **Goal:** {report.get('goal', '')}",
+            f"- **Run ID:** `{report.get('run_id', '')}`",
+            f"- **Generated At:** {report.get('generated_at', '')}",
+        ]
+    )
     if report.get("llm_model_used"):
         lines.append(f"- **LLM Model Used:** `{report['llm_model_used']}`")
     metrics = report.get("metrics") or {}
     if "llm_calls" in metrics:
-        lines.append(
-            f"- **LLM Calls:** {metrics['llm_calls']} real call(s) "
-            f"(cache hits: {metrics.get('llm_cache_hits', 0)})"
-        )
+        lines.append(f"- **LLM Calls:** {metrics['llm_calls']} real call(s) (cache hits: {metrics.get('llm_cache_hits', 0)})")
     if report.get("llm_fallbacks"):
         fb_desc = "; ".join(
             f"{fb.get('from_model')} -> {fb.get('to_model')} ({fb.get('reason')})"
@@ -515,7 +488,6 @@ def render_markdown_report(report: dict[str, Any]) -> str:
         lines.append(f"- **LLM Fallbacks:** {fb_desc}")
     lines.append("")
 
-    # Data Freshness
     freshness = report.get("data_freshness") or {}
     if freshness:
         lines.append("## Data Freshness")
@@ -527,57 +499,26 @@ def render_markdown_report(report: dict[str, Any]) -> str:
             lines.append(f"- **Freshness Warning:** {freshness['warning']}")
         lines.append("")
 
-    # Assumptions
-    lines.append("## Assumptions")
-    assumptions = report.get("assumptions") or []
-    if assumptions:
-        for a in assumptions:
-            lines.append(f"- {a}")
-    else:
-        lines.append("- None explicitly required.")
-    lines.append("")
 
-    # Plan
-    lines.append("## Plan")
-    plan_steps = (report.get("plan") or {}).get("steps") or []
-    for s in plan_steps:
-        deps = f" *(depends on: {s['depends_on']})*" if s.get("depends_on") else ""
-        lines.append(f"{s['id']}. **{s['tool']}**{deps} — {s['description']}")
-        if s.get("reasoning"):
-            lines.append(f"   - *Reasoning:* {s['reasoning']}")
-    lines.append("")
-
-    # Execution Summary
-    lines.append("## Execution Log Summary")
-    lines.append("| Step | Tool | Status | Attempts | Duration (s) | What Happened |")
-    lines.append("| --- | --- | --- | --- | --- | --- |")
-    for item in report.get("execution_summary") or []:
-        what = str(item.get("what_happened", "")).replace("|", "\\|")
-        lines.append(
-            f"| {item['step_id']} | `{item['tool']}` | {item['status']} | "
-            f"{item['attempts']} | {item['duration_s']:.2f} | {what} |"
-        )
-    lines.append("")
-
-    # Key Findings
+def _append_markdown_findings(report, lines):
     kf = report.get("key_findings") or {}
     lines.append("## Key Findings")
     if kf.get("overview"):
-        lines.append("### Overview")
-        lines.append(str(kf["overview"]))
-        lines.append("")
+        lines.extend(["### Overview", str(kf["overview"]), ""])
 
     extracted_figures = report.get("extracted_figures") or []
     if extracted_figures:
-        lines.append("### Extracted Figures")
-        lines.append("| Metric | Value (with Unit & Period) | Status | Source Quote |")
-        lines.append("| --- | --- | --- | --- |")
+        lines.extend(
+            [
+                "### Extracted Figures",
+                "| Metric | Value (with Unit & Period) | Status | Source Quote |",
+                "| --- | --- | --- | --- |",
+            ]
+        )
         for fig in extracted_figures:
             flag = "unit unspecified" if fig.get("unit_unspecified") else "grounded"
             quote = str(fig.get("quote", "")).replace("|", "\\|")
-            lines.append(
-                f"| {fig.get('name', '')} | {fig.get('formatted', '')} | {flag} | \"{quote}\" |"
-            )
+            lines.append(f"| {fig.get('name', '')} | {fig.get('formatted', '')} | {flag} | \"{quote}\" |")
         lines.append("")
 
     competitors = kf.get("competitors") or []
@@ -595,8 +536,7 @@ def render_markdown_report(report: dict[str, Any]) -> str:
                 lines.append("- **Sources:** " + ", ".join(str(u) for u in comp["citations"]))
             lines.append("")
     else:
-        lines.append("- No structured competitor profiles could be verified from available sources.")
-        lines.append("")
+        lines.extend(["- No structured competitor profiles could be verified from available sources.", ""])
 
     signals = kf.get("market_signals") or []
     lines.append("### Market Signals")
@@ -616,7 +556,8 @@ def render_markdown_report(report: dict[str, Any]) -> str:
             lines.append(f"- {tk.get('takeaway', '')}" + (f" *(Sources: {cites})*" if cites else ""))
         lines.append("")
 
-    # Failures & Recoveries
+
+def _append_markdown_footer(report, lines):
     lines.append("## Failures & Recoveries")
     f_and_r = report.get("failures_and_recoveries") or []
     if f_and_r:
@@ -633,7 +574,6 @@ def render_markdown_report(report: dict[str, Any]) -> str:
         lines.append("- All steps succeeded on initial execution without failures.")
     lines.append("")
 
-    # Sources
     lines.append("## Sources")
     sources = report.get("sources") or []
     if sources:
@@ -644,29 +584,61 @@ def render_markdown_report(report: dict[str, Any]) -> str:
         lines.append("- No sources collected.")
     lines.append("")
 
-    # Limitations & Confidence
     lines.append("## Limitations")
     limitations = report.get("limitations") or []
-    if limitations:
-        for lim in limitations:
-            lines.append(f"- {lim}")
-    else:
-        lines.append("- None noted.")
+    lines.extend([f"- {lim}" for lim in limitations] if limitations else ["- None noted."])
     lines.append("")
 
     conf = report.get("confidence_note") or {}
-    lines.append("## Confidence Note")
-    lines.append(f"- **Confidence Level:** {str(conf.get('level', 'medium')).upper()}")
-    lines.append(f"- **Rationale:** {conf.get('rationale', '')}")
+    lines.extend(
+        [
+            "## Confidence Note",
+            f"- **Confidence Level:** {str(conf.get('level', 'medium')).upper()}",
+            f"- **Rationale:** {conf.get('rationale', '')}",
+            "",
+        ]
+    )
+
+
+def render_markdown_report(report: dict[str, Any]) -> str:
+    """Render the structured report dictionary into a clean Markdown brief."""
+    lines: list[str] = []
+    _append_markdown_header(report, lines)
+
+    lines.append("## Assumptions")
+    assumptions = report.get("assumptions") or []
+    lines.extend([f"- {a}" for a in assumptions] if assumptions else ["- None explicitly required."])
     lines.append("")
 
+    lines.append("## Plan")
+    for step in (report.get("plan") or {}).get("steps") or []:
+        deps = f" *(depends on: {step['depends_on']})*" if step.get("depends_on") else ""
+        lines.append(f"{step['id']}. **{step['tool']}**{deps} — {step['description']}")
+        if step.get("reasoning"):
+            lines.append(f"   - *Reasoning:* {step['reasoning']}")
+    lines.append("")
+
+    lines.extend(
+        [
+            "## Execution Log Summary",
+            "| Step | Tool | Status | Attempts | Duration (s) | What Happened |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+    )
+    for item in report.get("execution_summary") or []:
+        what = str(item.get("what_happened", "")).replace("|", "\\|")
+        lines.append(
+            f"| {item['step_id']} | `{item['tool']}` | {item['status']} | "
+            f"{item['attempts']} | {item['duration_s']:.2f} | {what} |"
+        )
+    lines.append("")
+
+    _append_markdown_findings(report, lines)
+    _append_markdown_footer(report, lines)
     return "\n".join(lines)
 
 
-def write_reports(
-    out_dir: str | Path,
-    report: dict[str, Any],
-) -> tuple[Path, Path]:
+def write_reports(out_dir: str | Path, report: dict[str, Any]) -> tuple[Path, Path]:
     """Write report.json and report.md into out_dir and return their paths."""
     target = Path(out_dir)
     target.mkdir(parents=True, exist_ok=True)

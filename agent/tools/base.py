@@ -5,8 +5,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
-
-# Documented global state for demonstrating failure recovery via --simulate-failure or SIMULATE_FAILURE.
+# Documented global state so --simulate-failure / SIMULATE_FAILURE fires once and clears on retry.
 _simulated_failure_tool: str | None = None
 
 
@@ -43,18 +42,14 @@ def reset_simulated_failure() -> None:
 
 
 def get_pending_simulated_failure() -> str | None:
-    """Return the pending simulated failure tool name (CLI flag or env var)."""
+    """Return the pending simulated failure tool name from CLI flag or env var."""
     if _simulated_failure_tool is not None:
         return _simulated_failure_tool
-    env_val = os.getenv("SIMULATE_FAILURE", "").strip()
-    return env_val or None
+    return os.getenv("SIMULATE_FAILURE", "").strip() or None
 
 
 def trigger_simulated_failure_if_armed(tool_name: str) -> None:
-    """Raise TimeoutError once if this tool is targeted by the failure hook.
-
-    Clears the hook (and env var if set) on trigger so the subsequent retry succeeds.
-    """
+    """Raise TimeoutError once if this tool is targeted, then disarm so retry succeeds."""
     global _simulated_failure_tool
     target = get_pending_simulated_failure()
     if target and target == tool_name:

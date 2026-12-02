@@ -12,8 +12,15 @@ from typing import Any
 from dotenv import load_dotenv
 
 from agent.cache import configure_cache
+from agent.config import (
+    DEFAULT_MAX_LLM_CALLS,
+    DEFAULT_MAX_RETRIES_PER_STEP,
+    DEFAULT_MAX_TOOL_CALLS,
+    DEFAULT_WALL_CLOCK_TIMEOUT_S,
+    MAX_PLAN_STEPS,
+)
 from agent.executor import ExecutionResult, PlanExecutor
-from agent.llm import DEFAULT_MAX_LLM_CALLS, GeminiClient, LLMError, LLMUnavailableError
+from agent.llm import GeminiClient, LLMError, LLMUnavailableError
 from agent.planner import PlanValidationError, create_plan
 from agent.reporter import build_report_payload, synthesize_grounded_brief, write_reports
 from agent.tools import TOOLS
@@ -22,7 +29,7 @@ from agent.trace import RunTracer
 from check_models import run_model_check
 
 
-def _slugify(text: str, max_len: int = 32) -> str:
+def _slugify(text, max_len=32):
     slug = re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
     return (slug[:max_len] or "run").strip("_")
 
@@ -31,17 +38,17 @@ def run_agent(
     goal: str,
     out_dir: str | Path | None = None,
     simulate_failure: str | None = None,
-    max_steps: int = 8,
-    max_tool_calls: int = 25,
+    max_steps: int = MAX_PLAN_STEPS,
+    max_tool_calls: int = DEFAULT_MAX_TOOL_CALLS,
     max_llm_calls: int = DEFAULT_MAX_LLM_CALLS,
-    max_retries: int = 3,
-    timeout_s: float = 300.0,
+    max_retries: int = DEFAULT_MAX_RETRIES_PER_STEP,
+    timeout_s: float = DEFAULT_WALL_CLOCK_TIMEOUT_S,
     use_cache: bool = True,
     verbose: bool = False,
     model: str | None = None,
     llm: GeminiClient | None = None,
 ) -> dict[str, Any]:
-    """Run the full Plan -> Execute -> Report pipeline and return run metadata + report."""
+    """Run the full Plan -> Execute -> Report pipeline and return run metadata and report."""
     load_dotenv()
 
     if out_dir is None:
@@ -76,12 +83,7 @@ def run_agent(
         plan = create_plan(goal=goal, llm=client, max_steps=max_steps)
     except LLMUnavailableError as exc:
         tracer.emit(f"FATAL: Planning failed: {exc}")
-        tracer.event(
-            "run_failed",
-            stage="planner",
-            error=str(exc),
-            raw_errors=exc.raw_failures,
-        )
+        tracer.event("run_failed", stage="planner", error=str(exc), raw_errors=exc.raw_failures)
         raise
     except (PlanValidationError, LLMError) as exc:
         tracer.emit(f"FATAL: Planning failed: {exc}")
@@ -99,26 +101,24 @@ def run_agent(
         use_cache=use_cache,
     )
 
-    def _synthesize(p, exec_res: ExecutionResult) -> dict[str, Any]:
-        return synthesize_grounded_brief(p, exec_res, client)
+    def _synthesize(current_plan, exec_res: ExecutionResult) -> dict[str, Any]:
+        return synthesize_grounded_brief(current_plan, exec_res, client)
 
     exec_result = executor.execute(plan, synthesize_fn=_synthesize)
-
     report = build_report_payload(plan=plan, exec_result=exec_result, run_id=tracer.run_id, llm=client)
     json_path, md_path = write_reports(out_path, report)
 
-    succeeded = report["metrics"]["steps_succeeded"]
-    total = report["metrics"]["steps_total"]
+    metrics = report["metrics"]
     tracer.log_final_report(
         json_path=json_path,
         md_path=md_path,
         total_tool_calls=exec_result.total_tool_calls,
-        succeeded=succeeded,
-        total=total,
+        succeeded=metrics["steps_succeeded"],
+        total=metrics["steps_total"],
         llm_model_used=report.get("llm_model_used"),
         llm_fallbacks=report.get("llm_fallbacks"),
-        llm_calls=report["metrics"].get("llm_calls"),
-        llm_cache_hits=report["metrics"].get("llm_cache_hits"),
+        llm_calls=metrics.get("llm_calls"),
+        llm_cache_hits=metrics.get("llm_cache_hits"),
     )
 
     reset_simulated_failure()
@@ -169,13 +169,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--max-steps",
         type=int,
-        default=8,
+        default=MAX_PLAN_STEPS,
         help="Maximum number of steps in the generated plan (4-8, default: 8).",
     )
     parser.add_argument(
         "--max-tool-calls",
         type=int,
-        default=25,
+        default=DEFAULT_MAX_TOOL_CALLS,
         help="Global maximum number of tool calls per run (default: 25).",
     )
     parser.add_argument(
@@ -187,13 +187,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--max-retries",
         type=int,
-        default=3,
+        default=DEFAULT_MAX_RETRIES_PER_STEP,
         help="Maximum retries per step on retryable errors (default: 3).",
     )
     parser.add_argument(
         "--timeout",
         type=float,
-        default=300.0,
+        default=DEFAULT_WALL_CLOCK_TIMEOUT_S,
         help="Overall wall-clock timeout in seconds (default: 300).",
     )
     parser.add_argument(
@@ -234,11 +234,7 @@ def main(argv: list[str] | None = None) -> int:
             verbose=args.verbose,
             model=args.model,
         )
-        metrics = result["report"]["metrics"]
-        # Total failure only if zero steps succeeded at all
-        if metrics["steps_succeeded"] == 0:
-            return 1
-        return 0
+        return 1 if result["report"]["metrics"]["steps_succeeded"] == 0 else 0
     except Exception as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

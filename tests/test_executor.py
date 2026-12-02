@@ -23,7 +23,7 @@ def _reset(tmp_path):
     reset_simulated_failure()
 
 
-def _make_llm(responses: list[str] | None = None) -> GeminiClient:
+def _make_llm(responses=None):
     mock_sdk = MagicMock()
     if responses:
         mock_sdk.models.generate_content.side_effect = [SimpleNamespace(text=r) for r in responses]

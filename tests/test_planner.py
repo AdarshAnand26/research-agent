@@ -12,7 +12,7 @@ from agent.llm import GeminiClient
 from agent.planner import PlanValidationError, create_plan, validate_plan
 
 
-def _valid_plan_dict() -> dict:
+def _valid_plan_dict():
     return {
         "goal": "Produce a competitive-landscape brief for Zomato",
         "assumptions": ["Focus on India food delivery and quick commerce segments."],
